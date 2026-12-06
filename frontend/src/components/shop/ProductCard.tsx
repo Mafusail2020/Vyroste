@@ -1,6 +1,8 @@
-/* Rozetka-style catalog tile: flat, separated from neighbours by 1px grid
- * lines (the parent grid draws them), photo on white, left-aligned title,
- * bold price with a square cart button on the same row, availability line. */
+/* Rozetka-style catalog tile: flat, separated from neighbours by grid lines
+ * (the parent grid draws them), photo on white, left-aligned title, bold price
+ * with a square cart button on the same row, availability line. On hover the
+ * photo slides to the product's other photos every 2 s. */
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
@@ -15,11 +17,22 @@ interface Props {
   compact?: boolean
 }
 
+const SLIDE_MS = 2000
+
 export default function ProductCard({ product, emoji = '🫙', compact = false }: Props) {
   const cart = useCart()
   const inCart = cart.has(product.id)
   const href = `/shop/${product.id}`
-  const photo = product.photos[0]
+  const photos = product.photos
+  const [hovered, setHovered] = useState(false)
+  const [slide, setSlide] = useState(0)
+
+  // Hover slideshow: advance every 2 s while the pointer is over the tile.
+  useEffect(() => {
+    if (!hovered || photos.length < 2) return
+    const t = setInterval(() => setSlide(i => (i + 1) % photos.length), SLIDE_MS)
+    return () => clearInterval(t)
+  }, [hovered, photos.length])
   const isNew = product.in_stock && product.tags.includes('новинка')
 
   function addToCart() {
@@ -28,7 +41,10 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
   }
 
   return (
-    <article className={`group relative flex flex-col bg-white border-r-2 border-b-2 border-shop-divider hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
+    <article
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => { setHovered(false); setSlide(0) }}
+      className={`group relative flex flex-col bg-white border-r-2 border-b-2 border-shop-divider hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
       {isNew && (
         <span className="absolute top-3 left-3 z-10 rounded-full bg-shop-orange px-2.5 py-1 text-xs font-bold uppercase text-white">
           Новинка
@@ -36,12 +52,26 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
       )}
 
       <Link to={href} className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
-        {photo ? (
-          <img src={photo} alt={product.title} loading="lazy"
-            className={`w-full h-full object-contain ${product.in_stock ? '' : 'opacity-50'}`} />
+        {photos.length ? (
+          <div className="w-full h-full overflow-hidden">
+            <div className="flex h-full transition-transform duration-500 ease-in-out"
+              style={{ transform: `translateX(-${slide * 100}%)` }}>
+              {photos.map((src, i) => (
+                <img key={src} src={src} alt={i === 0 ? product.title : ''} loading="lazy"
+                  className={`w-full h-full shrink-0 object-contain ${product.in_stock ? '' : 'opacity-50'}`} />
+              ))}
+            </div>
+          </div>
         ) : (
           <span className={`absolute inset-0 flex items-center justify-center ${compact ? 'text-6xl' : 'text-8xl'} ${product.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">
             {emoji}
+          </span>
+        )}
+        {hovered && photos.length > 1 && (
+          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1.5" aria-hidden="true">
+            {photos.map((src, i) => (
+              <span key={src} className={`w-1.5 h-1.5 rounded-full transition-colors ${i === slide ? 'bg-shop-green' : 'bg-shop-divider'}`} />
+            ))}
           </span>
         )}
       </Link>
