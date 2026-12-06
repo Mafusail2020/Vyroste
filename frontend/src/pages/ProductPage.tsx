@@ -112,7 +112,7 @@ function ProductView({ id }: { id: string }) {
           </div>
         </div>
 
-        <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{displayTitle(p)}</h1>
+        <h1 className="mt-4 text-2xl md:text-[28px] font-bold leading-tight">{displayTitle(p)}</h1>
 
         <div className="mt-6 grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12">
           <ProductGallery photos={photos} title={p.title} emoji={emoji} dimmed={!p.in_stock} />
