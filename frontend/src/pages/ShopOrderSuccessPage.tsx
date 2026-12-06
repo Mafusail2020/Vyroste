@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Seo from '../components/Seo'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
+import { CART_PATH } from '../components/shop/ShopCartButton'
 import { getOrderStatus, type OrderStatusInfo } from '../lib/shop'
 import { formatUAH } from '../lib/shopTypes'
 
@@ -90,7 +91,7 @@ export default function ShopOrderSuccessPage() {
             Якщо оплата не пройшла — товари залишилися у кошику, можна спробувати ще раз.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <Link to="/cart" className="h-14 inline-flex items-center justify-center px-6 rounded-2xl bg-forest text-base font-bold text-white">
+            <Link to={CART_PATH} className="h-14 inline-flex items-center justify-center px-6 rounded-2xl bg-forest text-base font-bold text-white">
               Повернутися до кошика
             </Link>
             <Link to="/contact" className="h-14 inline-flex items-center justify-center px-6 rounded-2xl border-2 border-gray-300 text-base font-bold text-gray-700">

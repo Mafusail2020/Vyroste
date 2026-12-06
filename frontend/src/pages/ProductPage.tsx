@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import QtyStepper from '../components/shop/QtyStepper'
+import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail } from '../lib/shop'
@@ -80,14 +81,15 @@ function ProductView({ id }: { id: string }) {
 
   function buyNow() {
     cart.add(p, qty)
-    navigate('/cart')
+    navigate(CART_PATH)
   }
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 py-8">
       <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
 
-      <nav className="text-sm text-gray-500 mb-6" aria-label="Навігація">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <nav className="text-sm text-gray-500" aria-label="Навігація">
         <Link to="/" className="hover:text-forest">Головна</Link>
         <span className="mx-2">›</span>
         <Link to="/shop" className="hover:text-forest">Магазин</Link>
@@ -98,6 +100,8 @@ function ProductView({ id }: { id: string }) {
           </>
         )}
       </nav>
+      <ShopCartButton />
+      </div>
 
       <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
         {/* Gallery */}
@@ -162,7 +166,7 @@ function ProductView({ id }: { id: string }) {
                   </button>
                 </div>
                 {inCart && (
-                  <Link to="/cart" className="mt-3 block text-center text-base font-semibold text-forest underline">
+                  <Link to={CART_PATH} className="mt-3 block text-center text-base font-semibold text-forest underline">
                     Перейти до кошика →
                   </Link>
                 )}

@@ -61,9 +61,9 @@ export default function App() {
           <Route path="/knowledge/:slug" element={<ArticlePage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/shop" element={<ShopPage />} />
+          <Route path="/shop/cart" element={<CartPage />} />
           <Route path="/shop/order/success" element={<ShopOrderSuccessPage />} />
           <Route path="/shop/:id" element={<ProductPage />} />
-          <Route path="/cart" element={<CartPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/care-popover-demo" element={<CarePopoverDemo />} />
 

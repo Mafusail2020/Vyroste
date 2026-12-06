@@ -7,6 +7,7 @@ import { Lock, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import QtyStepper from '../components/shop/QtyStepper'
+import { CART_PATH } from '../components/shop/ShopCartButton'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, checkout, getProductsByIds, submitPaymentForm } from '../lib/shop'
@@ -120,7 +121,7 @@ export default function CartPage() {
   if (cart.lines.length === 0) {
     return (
       <div className="max-w-xl mx-auto px-6 py-24 text-center">
-        <Seo title="Кошик" path="/cart" />
+        <Seo title="Кошик" path={CART_PATH} />
         <div className="text-7xl" aria-hidden="true">🧺</div>
         <h1 className="mt-4 text-3xl font-black text-gray-900">Кошик порожній</h1>
         <p className="mt-2 text-base text-gray-600">Загляньте в магазин — там багато смачного.</p>
@@ -138,7 +139,12 @@ export default function CartPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-6 py-8">
-      <Seo title="Кошик" path="/cart" />
+      <Seo title="Кошик" path={CART_PATH} />
+      <nav className="text-sm text-gray-500 mb-2" aria-label="Навігація">
+        <Link to="/shop" className="hover:text-forest">Магазин</Link>
+        <span className="mx-2">›</span>
+        <span className="text-gray-700">Кошик</span>
+      </nav>
       <h1 className="text-3xl md:text-4xl font-black text-forest">Кошик</h1>
 
       <form onSubmit={pay} noValidate className="mt-6 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
@@ -174,7 +180,7 @@ export default function CartPage() {
           <Step n={2} title="Контактні дані">
             {!user && (
               <p className="mb-4 text-sm text-gray-500">
-                Можна без реєстрації. <Link to="/login" state={{ from: '/cart' }} className="text-forest font-semibold underline">Увійти</Link>, щоб бачити замовлення в кабінеті.
+                Можна без реєстрації. <Link to="/login" state={{ from: CART_PATH }} className="text-forest font-semibold underline">Увійти</Link>, щоб бачити замовлення в кабінеті.
               </p>
             )}
             <div className="grid sm:grid-cols-2 gap-4">

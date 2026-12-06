@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ShoppingBasket, Check, Bell } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { useCart } from '../../contexts/CartContext'
+import { CART_PATH } from './ShopCartButton'
 import { formatUAH, type ShopProduct } from '../../lib/shopTypes'
 
 interface Props {
@@ -67,7 +68,7 @@ export default function ProductCard({ product, emoji = '🫙' }: Props) {
             <Bell className="w-5 h-5" /> Повідомити
           </Link>
         ) : inCart ? (
-          <Link to="/cart"
+          <Link to={CART_PATH}
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-forest py-3 text-base font-bold text-forest hover:bg-forest/5 transition-colors">
             <Check className="w-5 h-5" /> У кошику
           </Link>

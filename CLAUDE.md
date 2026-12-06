@@ -254,6 +254,6 @@ For every new feature or slice:
     + photo upload, orders list (paid only / done hidden by default) + counts + status/ТТН/note
     update (moving to `shipping` emails the buyer; re-stocking emails subscribers).
   - UI: `/shop` (Rozetka-style filter sidebar, URL-synced filters, jar-label `ProductCard`),
-    `/shop/:id`, `/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
-    (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин» + basket
-    badge. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
+    `/shop/:id`, `/shop/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
+    (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин». Basket button (`ShopCartButton`) lives only on shop
+    pages — never in the global header. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
