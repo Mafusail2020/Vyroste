@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import api from '../lib/api'
+import AdminShopProducts from '../components/admin/AdminShopProducts'
+import AdminShopOrders from '../components/admin/AdminShopOrders'
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 
@@ -119,7 +121,7 @@ function emptyForm() {
 export default function AdminPage() {
   const [isAdmin,   setIsAdmin]   = useState<boolean | null>(null)
   const [pageLoad,  setPageLoad]  = useState(true)
-  const [activeTab, setActiveTab] = useState<'nurseries' | 'reviews' | 'admins' | 'blog' | 'newsletter'>('nurseries')
+  const [activeTab, setActiveTab] = useState<'nurseries' | 'reviews' | 'admins' | 'blog' | 'newsletter' | 'shop_products' | 'shop_orders'>('nurseries')
 
   // Nurseries
   const [nurseries, setNurseries] = useState<Nursery[]>([])
@@ -448,8 +450,8 @@ export default function AdminPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-8 w-fit">
-        {(['nurseries', 'reviews', 'admins', 'blog', 'newsletter'] as const).map(tab => (
+      <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 mb-8 w-fit">
+        {(['nurseries', 'reviews', 'admins', 'blog', 'newsletter', 'shop_products', 'shop_orders'] as const).map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
             className={`px-5 py-2 rounded-lg text-sm font-bold transition-all duration-150
               ${activeTab === tab ? 'bg-white text-forest shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -461,7 +463,11 @@ export default function AdminPage() {
               ? '🛡 Адміни'
               : tab === 'blog'
               ? '📝 Блог'
-              : '✉️ Розсилка'}
+              : tab === 'newsletter'
+              ? '✉️ Розсилка'
+              : tab === 'shop_products'
+              ? '🛒 Товари'
+              : '📦 Замовлення'}
           </button>
         ))}
       </div>
@@ -1082,6 +1088,10 @@ export default function AdminPage() {
           )}
         </>
       )}
+
+      {/* ── SHOP TABS ──────────────────────────────────────────────────── */}
+      {activeTab === 'shop_products' && <AdminShopProducts />}
+      {activeTab === 'shop_orders' && <AdminShopOrders />}
     </div>
   )
 }
