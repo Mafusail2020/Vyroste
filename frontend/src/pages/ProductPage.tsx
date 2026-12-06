@@ -2,7 +2,7 @@
  * right; «Повідомити, коли з'явиться» when out of stock; related products below. */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Bell, ShoppingCart } from 'lucide-react'
+import { Bell, Check, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
@@ -17,6 +17,9 @@ import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail, type ProductVariant } from '../lib/shop'
 import { displayTitle, formatUAH } from '../lib/shopTypes'
 import { flyToCart } from '../lib/flyToCart'
+
+/** Width of the md QtyStepper: 2×40px buttons + 56px field + 2×4px gaps. */
+const STEPPER_W = 144
 
 export default function ProductPage() {
   const { id = '' } = useParams()
@@ -129,28 +132,30 @@ function ProductView({ id }: { id: string }) {
               </p>
 
               {p.in_stock ? (
-                inCart ? (
-                  // Already in the cart: quantity controls edit the cart directly («−» at 1 removes).
-                  <div className="mt-6 flex flex-wrap items-center gap-3 anim-slide-in">
-                    <QtyStepper value={cartQty} onChange={n => cart.setQuantity(p.id, n)}
-                      onRemove={() => { cart.remove(p.id); toast(`«${displayTitle(p)}» прибрано з кошика`) }} />
-                    <FavoriteButton productId={p.id} title={displayTitle(p)} variant="box" />
-                    <button onClick={() => navigate(CART_PATH)}
-                      className="flex-1 min-w-48 h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
-                      <ShoppingCart className="w-6 h-6" />
-                      Оформити замовлення
+                // One persistent layout so the change animates: on «Купити» the button's left
+                // edge glides right (it gets shorter from the left) while fading to a white/outline
+                // «В кошику»; the − 1 + counter slides out from under it into the freed space.
+                // «−» at 1 removes the item and plays it in reverse.
+                <div className="mt-6 flex gap-3">
+                  <div className="relative flex-1 h-12">
+                    <div inert={!inCart}
+                      className={`absolute left-0 top-0 h-12 flex items-center transition-all duration-500 ease-out motion-reduce:transition-none ${
+                        inCart ? 'translate-x-0 opacity-100' : 'translate-x-10 opacity-0'
+                      }`}>
+                      <QtyStepper value={cartQty || 1} onChange={n => cart.setQuantity(p.id, n)}
+                        onRemove={() => { cart.remove(p.id); toast(`«${displayTitle(p)}» прибрано з кошика`) }} />
+                    </div>
+                    <button onClick={inCart ? () => navigate(CART_PATH) : buy}
+                      style={{ left: inCart ? STEPPER_W + 12 : 0 }}
+                      className={`absolute top-0 right-0 z-10 h-12 flex items-center justify-center gap-2 rounded-lg border-2 border-shop-green text-lg whitespace-nowrap overflow-hidden transition-[left,background-color,color] duration-500 ease-out motion-reduce:transition-none ${
+                        inCart ? 'bg-white text-shop-green hover:bg-[#EEF7F1]' : 'bg-shop-green text-white hover:bg-shop-green-dark'
+                      }`}>
+                      {inCart ? <Check className="w-6 h-6 shrink-0" /> : <ShoppingCart className="w-6 h-6 shrink-0" />}
+                      <span className={inCart ? 'hidden min-[420px]:inline' : ''}>{inCart ? 'В кошику' : 'Купити'}</span>
                     </button>
                   </div>
-                ) : (
-                  <div className="mt-6 flex gap-3 anim-slide-in">
-                    <button onClick={buy}
-                      className="flex-1 h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
-                      <ShoppingCart className="w-6 h-6" />
-                      Купити
-                    </button>
-                    <FavoriteButton productId={p.id} title={displayTitle(p)} variant="box" />
-                  </div>
-                )
+                  <FavoriteButton productId={p.id} title={displayTitle(p)} variant="box" />
+                </div>
               ) : (
                 <NotifyForm productId={p.id} />
               )}
