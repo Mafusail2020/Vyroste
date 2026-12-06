@@ -26,7 +26,7 @@ export default function ProductGallery({ photos, title, emoji, dimmed = false }:
 
   if (!n) {
     return (
-      <div className="relative aspect-square rounded-lg border border-shop-line">
+      <div data-fly-source="gallery" className="relative aspect-square rounded-lg border border-shop-line">
         <span className={`absolute inset-0 flex items-center justify-center text-[10rem] ${dimmed ? 'opacity-40 grayscale' : ''}`} aria-hidden="true">{emoji}</span>
       </div>
     )
@@ -34,7 +34,7 @@ export default function ProductGallery({ photos, title, emoji, dimmed = false }:
 
   return (
     <div>
-      <div className="relative aspect-square rounded-lg border border-shop-line overflow-hidden">
+      <div data-fly-source="gallery" className="relative aspect-square rounded-lg border border-shop-line overflow-hidden">
         <Strip photos={photos} idx={idx} title={title} dimmed={dimmed} onSwipe={go}
           onClick={() => setViewer(true)} className="cursor-zoom-in" />
         <button onClick={() => setViewer(true)} aria-label="Збільшити фото" title="Збільшити"

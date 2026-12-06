@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast'
 import { useCart } from '../../contexts/CartContext'
 import { CART_PATH } from './ShopCartButton'
 import { formatUAH, type ShopProduct, type ShopTile } from '../../lib/shopTypes'
+import { flyToCart } from '../../lib/flyToCart'
 
 interface Props {
   /** A product, or a variant-group tile (price range + variant count). */
@@ -47,7 +48,8 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
   const priceFrom = tile?.price_min ?? product.price
   const priceTo = tile?.price_max ?? product.price
 
-  function addToCart() {
+  function addToCart(e: React.MouseEvent<HTMLElement>) {
+    flyToCart(e.currentTarget.closest('article')?.querySelector('[data-fly-source]'), photos[slide], emoji)
     cart.add(product)
     toast.success(`«${product.title}» додано в кошик`)
   }
@@ -63,7 +65,7 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
         </span>
       )}
 
-      <Link to={href} className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
+      <Link to={href} data-fly-source className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
         {photos.length ? (
           <div className="w-full h-full overflow-hidden">
             <div className="flex h-full transition-transform duration-500 ease-in-out"

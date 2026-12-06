@@ -14,6 +14,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail, type ProductVariant } from '../lib/shop'
 import { displayTitle, formatUAH } from '../lib/shopTypes'
+import { flyToCart } from '../lib/flyToCart'
 
 export default function ProductPage() {
   const { id = '' } = useParams()
@@ -78,6 +79,7 @@ function ProductView({ id }: { id: string }) {
   const cartQty = cart.lines.find(l => l.product_id === p.id)?.quantity ?? 0
 
   function buy() {
+    flyToCart(document.querySelector('[data-fly-source="gallery"]'), photos[0], emoji)
     cart.add(p, 1)
     toast.success(`«${displayTitle(p)}» додано в кошик`)
   }
@@ -124,7 +126,7 @@ function ProductView({ id }: { id: string }) {
               {p.in_stock ? (
                 inCart ? (
                   // Already in the cart: quantity controls edit the cart directly («−» at 1 removes).
-                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <div className="mt-6 flex flex-wrap items-center gap-3 anim-slide-in">
                     <QtyStepper value={cartQty} onChange={n => cart.setQuantity(p.id, n)}
                       onRemove={() => { cart.remove(p.id); toast(`«${displayTitle(p)}» прибрано з кошика`) }} />
                     <button onClick={() => navigate(CART_PATH)}
@@ -135,7 +137,7 @@ function ProductView({ id }: { id: string }) {
                   </div>
                 ) : (
                   <button onClick={buy}
-                    className="mt-6 w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
+                    className="mt-6 w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors anim-slide-in">
                     <ShoppingCart className="w-6 h-6" />
                     Купити
                   </button>
