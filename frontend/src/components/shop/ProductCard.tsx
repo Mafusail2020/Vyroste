@@ -1,7 +1,8 @@
-/* Shop grid card styled like a hand-written jar label: the kraft-paper label
- * overlaps the bottom of the photo, with a stitched (dashed) inner border. */
+/* Rozetka-style catalog tile: flat, separated from neighbours by 1px grid
+ * lines (the parent grid draws them), photo on white, left-aligned title,
+ * bold price with a square cart button on the same row, availability line. */
 import { Link } from 'react-router-dom'
-import { ShoppingBasket, Check, Bell } from 'lucide-react'
+import { Bell, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { useCart } from '../../contexts/CartContext'
 import { CART_PATH } from './ShopCartButton'
@@ -11,74 +12,74 @@ interface Props {
   product: ShopProduct
   /** Category emoji shown when the product has no photo. */
   emoji?: string
+  compact?: boolean
 }
 
-export default function ProductCard({ product, emoji = '🫙' }: Props) {
+export default function ProductCard({ product, emoji = '🫙', compact = false }: Props) {
   const cart = useCart()
   const inCart = cart.has(product.id)
   const href = `/shop/${product.id}`
   const photo = product.photos[0]
+  const isNew = product.in_stock && product.tags.includes('новинка')
 
   function addToCart() {
     cart.add(product)
-    toast.success(`«${product.title}» у кошику`, { icon: '🧺' })
+    toast.success(`«${product.title}» додано в кошик`)
   }
 
   return (
-    <article className="group flex flex-col rounded-2xl bg-white border border-[#E6DCC6] shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
-      <Link to={href} className="relative block aspect-square bg-gradient-to-b from-[#FBF7EE] to-[#F1E7D2]">
+    <article className={`group relative flex flex-col bg-white border-r border-b border-shop-line hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
+      {isNew && (
+        <span className="absolute top-3 left-3 z-10 rounded-full bg-shop-orange px-2.5 py-1 text-xs font-bold uppercase text-white">
+          Новинка
+        </span>
+      )}
+
+      <Link to={href} className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
         {photo ? (
           <img src={photo} alt={product.title} loading="lazy"
-            className={`w-full h-full object-cover ${product.in_stock ? '' : 'grayscale opacity-70'}`} />
+            className={`w-full h-full object-contain ${product.in_stock ? '' : 'opacity-50'}`} />
         ) : (
-          <span className={`absolute inset-0 flex items-center justify-center text-7xl ${product.in_stock ? '' : 'grayscale opacity-60'}`} aria-hidden="true">
+          <span className={`absolute inset-0 flex items-center justify-center ${compact ? 'text-6xl' : 'text-8xl'} ${product.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">
             {emoji}
-          </span>
-        )}
-        {!product.in_stock && (
-          <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-gray-800/85 text-white text-xs font-bold">
-            Немає в наявності
-          </span>
-        )}
-        {product.in_stock && product.tags.includes('новинка') && (
-          <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#C0392B] text-white text-xs font-bold -rotate-3 shadow">
-            Новинка
           </span>
         )}
       </Link>
 
-      {/* The jar label */}
-      <div className="relative -mt-7 mx-3 rounded-xl bg-[#F3E6C8] p-1 shadow-[0_2px_0_#D9C59B]">
-        <div className="rounded-lg border-2 border-dashed border-[#C9A96E] px-3 py-2.5 text-center">
-          <Link to={href} className="block font-bold text-[17px] leading-snug text-[#4A3216] hover:text-forest line-clamp-2 min-h-[2.75rem]">
-            {product.title}
-          </Link>
-        </div>
-      </div>
+      <Link to={href}
+        className={`line-clamp-2 text-shop-text hover:text-shop-red transition-colors ${compact ? 'text-sm min-h-10' : 'text-base min-h-12'}`}>
+        {product.title}
+      </Link>
 
-      <div className="flex flex-col flex-1 px-4 pt-3 pb-4">
-        <p className="mt-auto text-center">
-          <span className="text-2xl font-black text-forest">{formatUAH(product.price)}</span>
-          <span className="text-sm text-gray-500"> / {product.unit}</span>
+      <div className="mt-auto pt-3 flex items-end justify-between gap-2">
+        <p className="leading-none">
+          <span className={`font-bold ${compact ? 'text-xl' : 'text-2xl'} ${product.in_stock ? 'text-shop-text' : 'text-shop-muted'}`}>
+            {formatUAH(product.price)}
+          </span>
+          <span className="block mt-1 text-xs text-shop-muted">за {product.unit}</span>
         </p>
 
         {!product.in_stock ? (
-          <Link to={href}
-            className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-gray-300 py-3 text-base font-bold text-gray-600 hover:border-forest hover:text-forest transition-colors">
-            <Bell className="w-5 h-5" /> Повідомити
+          <Link to={href} aria-label={`Повідомити про наявність «${product.title}»`} title="Повідомити, коли з’явиться"
+            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border-2 border-shop-line text-shop-muted hover:border-shop-green hover:text-shop-green transition-colors">
+            <Bell className="w-6 h-6" />
           </Link>
         ) : inCart ? (
-          <Link to={CART_PATH}
-            className="mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-forest py-3 text-base font-bold text-forest hover:bg-forest/5 transition-colors">
-            <Check className="w-5 h-5" /> У кошику
+          <Link to={CART_PATH} aria-label={`«${product.title}» вже в кошику — перейти до кошика`} title="Вже в кошику"
+            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border-2 border-shop-green text-shop-green hover:bg-shop-green/5 transition-colors">
+            <ShoppingCart className="w-6 h-6" />
           </Link>
         ) : (
-          <button onClick={addToCart}
-            className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-forest py-3 text-base font-bold text-white hover:bg-forest-dark active:scale-[0.98] transition-all">
-            <ShoppingBasket className="w-5 h-5" /> У кошик
+          <button onClick={addToCart} aria-label={`Додати «${product.title}» в кошик`} title="Купити"
+            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all">
+            <ShoppingCart className="w-6 h-6" />
           </button>
         )}
       </div>
+
+      <p className={`mt-2 text-sm ${product.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
+        {product.in_stock ? 'Є в наявності' : 'Немає в наявності'}
+      </p>
     </article>
   )
 }

@@ -3,7 +3,7 @@
  * the next order is one click. The cart is cleared only after payment succeeds. */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lock, Trash2 } from 'lucide-react'
+import { Lock, ShoppingCart, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import QtyStepper from '../components/shop/QtyStepper'
@@ -120,12 +120,12 @@ export default function CartPage() {
 
   if (cart.lines.length === 0) {
     return (
-      <div className="max-w-xl mx-auto px-6 py-24 text-center">
+      <div className="bg-white min-h-[calc(100vh-97px)] px-6 py-24 text-center text-shop-text">
         <Seo title="Кошик" path={CART_PATH} />
-        <div className="text-7xl" aria-hidden="true">🧺</div>
-        <h1 className="mt-4 text-3xl font-black text-gray-900">Кошик порожній</h1>
-        <p className="mt-2 text-base text-gray-600">Загляньте в магазин — там багато смачного.</p>
-        <Link to="/shop" className="mt-6 inline-flex h-14 items-center px-8 rounded-2xl bg-forest text-lg text-white font-bold hover:bg-forest-dark">
+        <ShoppingCart className="mx-auto w-16 h-16 text-shop-line" aria-hidden="true" />
+        <h1 className="mt-4 text-2xl font-bold">Кошик порожній</h1>
+        <p className="mt-2 text-base text-shop-muted">Загляньте в магазин — там багато смачного.</p>
+        <Link to="/shop" className="mt-6 inline-flex h-14 items-center px-8 rounded-lg bg-shop-green text-lg text-white font-bold hover:bg-shop-green-dark">
           До магазину
         </Link>
       </div>
@@ -133,41 +133,41 @@ export default function CartPage() {
   }
 
   const field = (key: keyof BuyerForm) =>
-    `w-full h-14 rounded-xl border-2 px-4 text-base outline-none transition-colors ${
-      errors[key] ? 'border-red-400 bg-red-50' : 'border-gray-200 focus:border-forest'
+    `w-full h-14 rounded-lg border px-4 text-base outline-none transition-colors ${
+      errors[key] ? 'border-red-400 bg-red-50' : 'border-shop-line focus:border-shop-green'
     }`
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-8">
+    <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text px-4 md:px-8 py-6 *:max-w-6xl *:mx-auto">
       <Seo title="Кошик" path={CART_PATH} />
-      <nav className="text-sm text-gray-500 mb-2" aria-label="Навігація">
-        <Link to="/shop" className="hover:text-forest">Магазин</Link>
+      <nav className="text-sm text-shop-muted mb-2" aria-label="Навігація">
+        <Link to="/shop" className="hover:text-shop-red">Магазин</Link>
         <span className="mx-2">›</span>
-        <span className="text-gray-700">Кошик</span>
+        <span className="text-shop-text">Кошик</span>
       </nav>
-      <h1 className="text-3xl md:text-4xl font-black text-forest">Кошик</h1>
+      <h1 className="text-2xl md:text-[28px]">Оформлення замовлення</h1>
 
       <form onSubmit={pay} noValidate className="mt-6 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-6">
           {/* 1. Items */}
           <Step n={1} title="Ваше замовлення">
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-shop-line">
               {cart.lines.map(l => {
                 const out = soldOut.has(l.product_id)
                 return (
                   <li key={l.product_id} className="py-4 flex flex-wrap sm:flex-nowrap items-center gap-4">
-                    <Link to={`/shop/${l.product_id}`} className="shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-[#F1E7D2] flex items-center justify-center text-3xl">
-                      {l.photo ? <img src={l.photo} alt="" className="w-full h-full object-cover" /> : '🫙'}
+                    <Link to={`/shop/${l.product_id}`} className="shrink-0 w-20 h-20 flex items-center justify-center text-4xl">
+                      {l.photo ? <img src={l.photo} alt="" className="w-full h-full object-contain" /> : '🫙'}
                     </Link>
                     <div className="flex-1 min-w-[10rem]">
-                      <Link to={`/shop/${l.product_id}`} className="text-[17px] font-bold text-gray-900 hover:text-forest">{l.title}</Link>
-                      <p className="text-sm text-gray-500">{formatUAH(l.price)} / {l.unit}</p>
-                      {out && <p className="mt-1 text-sm font-bold text-red-600">Немає в наявності — приберіть з кошика</p>}
+                      <Link to={`/shop/${l.product_id}`} className="text-base text-shop-text hover:text-shop-red">{l.title}</Link>
+                      <p className="text-sm text-shop-muted">{formatUAH(l.price)} / {l.unit}</p>
+                      {out && <p className="mt-1 text-sm font-bold text-shop-red">Немає в наявності — приберіть з кошика</p>}
                     </div>
                     <QtyStepper value={l.quantity} onChange={n => cart.setQuantity(l.product_id, n)} />
-                    <p className="w-24 text-right text-lg font-black text-gray-900">{formatUAH(l.price * l.quantity)}</p>
+                    <p className="w-24 text-right text-xl font-bold text-shop-text">{formatUAH(l.price * l.quantity)}</p>
                     <button type="button" onClick={() => cart.remove(l.product_id)} aria-label={`Прибрати «${l.title}»`}
-                      className="p-2.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50">
+                      className="p-2.5 rounded-lg text-shop-muted hover:text-shop-red hover:bg-red-50">
                       <Trash2 className="w-5 h-5" />
                     </button>
                   </li>
@@ -179,8 +179,8 @@ export default function CartPage() {
           {/* 2. Contacts */}
           <Step n={2} title="Контактні дані">
             {!user && (
-              <p className="mb-4 text-sm text-gray-500">
-                Можна без реєстрації. <Link to="/login" state={{ from: CART_PATH }} className="text-forest font-semibold underline">Увійти</Link>, щоб бачити замовлення в кабінеті.
+              <p className="mb-4 text-sm text-shop-muted">
+                Можна без реєстрації. <Link to="/login" state={{ from: CART_PATH }} className="text-shop-green font-semibold underline">Увійти</Link>, щоб бачити замовлення в кабінеті.
               </p>
             )}
             <div className="grid sm:grid-cols-2 gap-4">
@@ -204,12 +204,12 @@ export default function CartPage() {
             <div className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Спосіб доставки">
               {DELIVERY_METHODS.map(m => (
                 <label key={m}
-                  className={`flex items-center gap-3 rounded-xl border-2 p-4 cursor-pointer transition-colors ${
-                    form.delivery_method === m ? 'border-forest bg-card-green/30' : 'border-gray-200 hover:border-gray-300'
+                  className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${
+                    form.delivery_method === m ? 'border-shop-green bg-shop-green/5' : 'border-shop-line hover:border-shop-line'
                   }`}>
                   <input type="radio" name="delivery" value={m} checked={form.delivery_method === m}
-                    onChange={() => set('delivery_method', m)} className="w-5 h-5 accent-forest" />
-                  <span className="text-lg font-bold text-gray-900">{DELIVERY_LABEL[m]}</span>
+                    onChange={() => set('delivery_method', m)} className="w-5 h-5 accent-shop-green" />
+                  <span className="text-lg font-bold text-shop-text">{DELIVERY_LABEL[m]}</span>
                 </label>
               ))}
             </div>
@@ -228,34 +228,34 @@ export default function CartPage() {
               </Field>
               <Field id="comment" label="Коментар до замовлення" hint="необов’язково" className="sm:col-span-2">
                 <textarea id="f-comment" rows={3} value={form.comment} onChange={e => set('comment', e.target.value)}
-                  className="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-base outline-none focus:border-forest"
+                  className="w-full rounded-lg border border-shop-line px-4 py-3 text-base outline-none focus:border-shop-green"
                   placeholder="Наприклад: зателефонуйте перед відправкою" />
               </Field>
             </div>
-            <p className="mt-3 text-sm text-gray-500">Вартість доставки — за тарифами перевізника, сплачується при отриманні.</p>
+            <p className="mt-3 text-sm text-shop-muted">Вартість доставки — за тарифами перевізника, сплачується при отриманні.</p>
           </Step>
         </div>
 
         {/* Summary */}
-        <aside className="lg:sticky lg:top-28 rounded-2xl bg-white border-2 border-[#E6DCC6] p-6">
-          <h2 className="text-xl font-black text-gray-900">Разом</h2>
+        <aside className="lg:sticky lg:top-28 rounded-lg bg-white border border-shop-line p-6">
+          <h2 className="text-xl font-bold text-shop-text">Разом</h2>
           <dl className="mt-4 space-y-2 text-base">
-            <div className="flex justify-between text-gray-600">
+            <div className="flex justify-between text-shop-muted">
               <dt>Товари ({cart.count} шт.)</dt><dd>{formatUAH(cart.total)}</dd>
             </div>
-            <div className="flex justify-between text-gray-600">
+            <div className="flex justify-between text-shop-muted">
               <dt>Доставка</dt><dd className="text-right">за тарифом<br />перевізника</dd>
             </div>
-            <div className="flex justify-between pt-3 border-t border-gray-100 text-2xl font-black text-gray-900">
-              <dt>До сплати</dt><dd className="text-forest">{formatUAH(cart.total)}</dd>
+            <div className="flex justify-between pt-3 border-t border-shop-line text-2xl font-bold text-shop-text">
+              <dt>До сплати</dt><dd>{formatUAH(cart.total)}</dd>
             </div>
           </dl>
           <button type="submit" disabled={paying}
-            className="mt-6 w-full h-16 flex items-center justify-center gap-2 rounded-2xl bg-forest text-xl font-black text-white hover:bg-forest-dark disabled:opacity-60 transition-colors">
+            className="mt-6 w-full h-14 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-xl font-bold text-white hover:bg-shop-green-dark disabled:opacity-60 transition-colors">
             <Lock className="w-5 h-5" /> {paying ? 'Переходимо до оплати…' : 'Оплатити карткою'}
           </button>
-          <p className="mt-3 text-center text-sm text-gray-500">Безпечна оплата через WayForPay</p>
-          <Link to="/shop" className="mt-4 block text-center text-base font-semibold text-forest underline">
+          <p className="mt-3 text-center text-sm text-shop-muted">Безпечна оплата через WayForPay</p>
+          <Link to="/shop" className="mt-4 block text-center text-base text-shop-green hover:underline">
             ← Продовжити покупки
           </Link>
         </aside>
@@ -266,11 +266,8 @@ export default function CartPage() {
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl bg-white border border-gray-200 p-5 md:p-6">
-      <h2 className="flex items-center gap-3 text-xl font-black text-gray-900 mb-4">
-        <span className="w-9 h-9 rounded-full bg-forest text-white text-base flex items-center justify-center">{n}</span>
-        {title}
-      </h2>
+    <section className="rounded-lg bg-white border border-shop-line p-5 md:p-6" aria-label={`Крок ${n}`}>
+      <h2 className="text-xl font-bold text-shop-text mb-4">{title}</h2>
       {children}
     </section>
   )
@@ -281,11 +278,11 @@ function Field({ id, label, hint, error, className = '', children }: {
 }) {
   return (
     <div className={className}>
-      <label htmlFor={`f-${id}`} className="block mb-1.5 text-base font-semibold text-gray-800">
-        {label} {hint && <span className="font-normal text-gray-400">({hint})</span>}
+      <label htmlFor={`f-${id}`} className="block mb-1.5 text-base text-shop-text">
+        {label} {hint && <span className="font-normal text-shop-muted">({hint})</span>}
       </label>
       {children}
-      {error && <p className="mt-1 text-sm font-semibold text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm font-semibold text-shop-red">{error}</p>}
     </div>
   )
 }

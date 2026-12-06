@@ -2,7 +2,7 @@
  * delivery info, description, «Повідомити, коли з'явиться», related products. */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Bell, Check, CreditCard, ShoppingBasket, Truck } from 'lucide-react'
+import { Bell, CreditCard, ShoppingCart, Truck } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
@@ -41,12 +41,14 @@ function ProductView({ id }: { id: string }) {
 
   if (state === 'loading') {
     return (
-      <div className="max-w-6xl mx-auto px-4 md:px-6 py-10 grid md:grid-cols-2 gap-10 animate-pulse">
-        <div className="aspect-square rounded-3xl bg-[#F1E7D2]" />
-        <div className="space-y-4">
-          <div className="h-10 bg-gray-200 rounded w-3/4" />
-          <div className="h-12 bg-gray-200 rounded w-1/3" />
-          <div className="h-14 bg-gray-200 rounded-xl" />
+      <div className="bg-white min-h-[calc(100vh-97px)]">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 animate-pulse">
+          <div className="h-4 bg-gray-100 rounded w-64" />
+          <div className="mt-5 h-8 bg-gray-100 rounded w-2/3" />
+          <div className="mt-6 grid md:grid-cols-2 gap-10">
+            <div className="aspect-square bg-gray-100 rounded" />
+            <div className="h-64 bg-gray-100 rounded-lg" />
+          </div>
         </div>
       </div>
     )
@@ -54,15 +56,14 @@ function ProductView({ id }: { id: string }) {
 
   if (state !== 'ok' || !product) {
     return (
-      <div className="max-w-xl mx-auto px-6 py-24 text-center">
-        <div className="text-6xl">{state === 'notfound' ? '🫙' : '😕'}</div>
-        <h1 className="mt-4 text-2xl font-black text-gray-900">
+      <div className="bg-white min-h-[calc(100vh-97px)] px-6 py-24 text-center text-shop-text">
+        <h1 className="text-2xl font-bold">
           {state === 'notfound' ? 'Такого товару немає' : 'Не вдалося завантажити товар'}
         </h1>
-        <p className="mt-2 text-base text-gray-600">
+        <p className="mt-2 text-base text-shop-muted">
           {state === 'notfound' ? 'Можливо, його вже розкупили або прибрали з продажу.' : 'Перевірте інтернет і спробуйте ще раз.'}
         </p>
-        <Link to="/shop" className="mt-6 inline-flex h-12 items-center px-6 rounded-xl bg-forest text-white font-bold">
+        <Link to="/shop" className="mt-6 inline-flex h-12 items-center px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
           До магазину
         </Link>
       </div>
@@ -74,132 +75,135 @@ function ProductView({ id }: { id: string }) {
   const emoji = p.category?.emoji ?? '🫙'
   const inCart = cart.has(p.id)
 
-  function addToCart() {
+  function buy() {
+    if (inCart) { navigate(CART_PATH); return }
     cart.add(p, qty)
-    toast.success(`«${p.title}» × ${qty} у кошику`, { icon: '🧺' })
+    toast.success(`«${p.title}» додано в кошик`)
   }
 
-  function buyNow() {
-    cart.add(p, qty)
-    navigate(CART_PATH)
-  }
+  const crumb = 'text-shop-muted hover:text-shop-red'
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-8">
-      <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
+    <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
+        <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <nav className="text-sm text-gray-500" aria-label="Навігація">
-        <Link to="/" className="hover:text-forest">Головна</Link>
-        <span className="mx-2">›</span>
-        <Link to="/shop" className="hover:text-forest">Магазин</Link>
-        {p.category && (
-          <>
-            <span className="mx-2">›</span>
-            <Link to={`/shop?cat=${encodeURIComponent(p.category.slug)}`} className="hover:text-forest">{p.category.name}</Link>
-          </>
-        )}
-      </nav>
-      <ShopCartButton />
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
-        {/* Gallery */}
-        <div>
-          <div className="relative aspect-square rounded-3xl overflow-hidden bg-gradient-to-b from-[#FBF7EE] to-[#F1E7D2] border border-[#E6DCC6]">
-            {photos.length ? (
-              <img src={photos[photoIdx]} alt={p.title} className={`w-full h-full object-cover ${p.in_stock ? '' : 'grayscale opacity-75'}`} />
-            ) : (
-              <span className="absolute inset-0 flex items-center justify-center text-[9rem]" aria-hidden="true">{emoji}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav className="text-sm" aria-label="Навігація">
+            <Link to="/shop" className={crumb}>Магазин</Link>
+            {p.category && (
+              <>
+                <span className="mx-2 text-shop-muted">›</span>
+                <Link to={`/shop?cat=${encodeURIComponent(p.category.slug)}`} className={crumb}>{p.category.name}</Link>
+              </>
             )}
+          </nav>
+          <ShopCartButton />
+        </div>
+
+        <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{p.title}</h1>
+
+        <div className="mt-6 grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12">
+          {/* Gallery: vertical thumbnails on the left, like Rozetka */}
+          <div className="flex gap-3">
+            {photos.length > 1 && (
+              <div className="hidden sm:flex flex-col gap-2">
+                {photos.map((src, i) => (
+                  <button key={src} onClick={() => setPhotoIdx(i)} aria-label={`Фото ${i + 1}`}
+                    className={`w-16 h-16 rounded border p-1 ${i === photoIdx ? 'border-shop-green' : 'border-shop-line hover:border-shop-muted'}`}>
+                    <img src={src} alt="" className="w-full h-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="relative flex-1 aspect-square">
+              {photos.length ? (
+                <img src={photos[photoIdx]} alt={p.title} className={`w-full h-full object-contain ${p.in_stock ? '' : 'opacity-50'}`} />
+              ) : (
+                <span className={`absolute inset-0 flex items-center justify-center text-[10rem] ${p.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">{emoji}</span>
+              )}
+            </div>
           </div>
           {photos.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
+            <div className="sm:hidden -mt-4 flex gap-2 overflow-x-auto">
               {photos.map((src, i) => (
                 <button key={src} onClick={() => setPhotoIdx(i)} aria-label={`Фото ${i + 1}`}
-                  className={`shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 ${i === photoIdx ? 'border-forest' : 'border-transparent opacity-70 hover:opacity-100'}`}>
-                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  className={`shrink-0 w-16 h-16 rounded border p-1 ${i === photoIdx ? 'border-shop-green' : 'border-shop-line'}`}>
+                  <img src={src} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>
           )}
-        </div>
 
-        {/* Buy box */}
-        <div>
-          <h1 className="text-3xl md:text-4xl font-black text-gray-900 leading-tight">{p.title}</h1>
-          {p.tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {p.tags.map(t => (
-                <Link key={t} to={`/shop?tags=${encodeURIComponent(t)}`}
-                  className="rounded-full bg-[#F3E6C8] border border-[#E0CC9E] px-3 py-1 text-sm font-semibold text-[#6B4A1E] hover:border-forest">
-                  {t}
-                </Link>
-              ))}
+          {/* Buy box */}
+          <div className="space-y-4">
+            <div className="rounded-lg border border-shop-line p-6">
+              <p className={`text-base ${p.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
+                {p.in_stock ? 'Є в наявності' : 'Немає в наявності'}
+              </p>
+              <p className="mt-3 leading-none">
+                <span className={`text-4xl font-bold ${p.in_stock ? '' : 'text-shop-muted'}`}>{formatUAH(p.price)}</span>
+                <span className="ml-2 text-base text-shop-muted">за {p.unit}</span>
+              </p>
+
+              {p.in_stock ? (
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <QtyStepper value={qty} onChange={setQty} />
+                  <button onClick={buy}
+                    className={`flex-1 min-w-48 h-12 flex items-center justify-center gap-2 rounded-lg text-lg transition-colors ${
+                      inCart ? 'border-2 border-shop-green text-shop-green hover:bg-shop-green/5' : 'bg-shop-green text-white hover:bg-shop-green-dark'
+                    }`}>
+                    <ShoppingCart className="w-6 h-6" />
+                    {inCart ? 'В кошику' : 'Купити'}
+                  </button>
+                </div>
+              ) : (
+                <NotifyForm productId={p.id} />
+              )}
             </div>
-          )}
 
-          <div className="mt-6 rounded-2xl bg-white border border-gray-200 p-5">
-            <p>
-              <span className="text-4xl font-black text-forest">{formatUAH(p.price)}</span>
-              <span className="text-lg text-gray-500"> / {p.unit}</span>
-            </p>
-            <p className={`mt-1 text-base font-bold ${p.in_stock ? 'text-forest' : 'text-gray-500'}`}>
-              {p.in_stock ? '✓ Є в наявності' : 'Немає в наявності'}
-            </p>
+            <div className="rounded-lg border border-shop-line divide-y divide-shop-line">
+              <div className="flex gap-4 p-5">
+                <Truck className="w-6 h-6 text-shop-muted shrink-0" />
+                <div>
+                  <p className="font-bold">Доставка</p>
+                  <p className="mt-1 text-base text-shop-muted">Нова Пошта або Укрпошта по всій Україні. Вартість — за тарифами перевізника, сплачується при отриманні.</p>
+                </div>
+              </div>
+              <div className="flex gap-4 p-5">
+                <CreditCard className="w-6 h-6 text-shop-muted shrink-0" />
+                <div>
+                  <p className="font-bold">Оплата</p>
+                  <p className="mt-1 text-base text-shop-muted">Карткою онлайн: Visa, Mastercard, Apple Pay, Google Pay.</p>
+                </div>
+              </div>
+            </div>
 
-            {p.in_stock ? (
-              <>
-                <div className="mt-5 flex items-center gap-4">
-                  <span className="text-base text-gray-700">Кількість:</span>
-                  <QtyStepper value={qty} onChange={setQty} size="lg" />
-                </div>
-                <div className="mt-5 grid sm:grid-cols-2 gap-3">
-                  <button onClick={addToCart}
-                    className="h-14 flex items-center justify-center gap-2 rounded-xl border-2 border-forest bg-white text-lg font-bold text-forest hover:bg-forest/5">
-                    {inCart ? <Check className="w-5 h-5" /> : <ShoppingBasket className="w-5 h-5" />}
-                    {inCart ? 'Додати ще' : 'У кошик'}
-                  </button>
-                  <button onClick={buyNow}
-                    className="h-14 rounded-xl bg-forest text-lg font-bold text-white hover:bg-forest-dark">
-                    Купити зараз
-                  </button>
-                </div>
-                {inCart && (
-                  <Link to={CART_PATH} className="mt-3 block text-center text-base font-semibold text-forest underline">
-                    Перейти до кошика →
+            {p.tags.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {p.tags.map(t => (
+                  <Link key={t} to={`/shop?tags=${encodeURIComponent(t)}`}
+                    className="rounded-full border border-shop-line px-3 py-1 text-sm hover:border-shop-green">
+                    {t}
                   </Link>
-                )}
-              </>
-            ) : (
-              <NotifyForm productId={p.id} />
+                ))}
+              </div>
             )}
           </div>
-
-          <ul className="mt-4 rounded-2xl bg-white border border-gray-200 p-5 space-y-3 text-base text-gray-700">
-            <li className="flex gap-3">
-              <Truck className="w-6 h-6 text-forest shrink-0" />
-              <span><strong>Доставка:</strong> Нова Пошта або Укрпошта по всій Україні. Вартість — за тарифами перевізника, сплачується при отриманні.</span>
-            </li>
-            <li className="flex gap-3">
-              <CreditCard className="w-6 h-6 text-forest shrink-0" />
-              <span><strong>Оплата:</strong> карткою онлайн (Visa, Mastercard, Apple Pay, Google Pay).</span>
-            </li>
-          </ul>
         </div>
+
+        {p.description && (
+          <section className="mt-12 pt-8 border-t border-shop-line max-w-4xl">
+            <h2 className="text-xl font-bold mb-3">Опис</h2>
+            <p className="text-base leading-relaxed whitespace-pre-line">{p.description}</p>
+          </section>
+        )}
       </div>
 
-      {p.description && (
-        <section className="mt-12 max-w-3xl">
-          <h2 className="text-2xl font-black text-gray-900 mb-3">Опис</h2>
-          <p className="text-[17px] leading-relaxed text-gray-700 whitespace-pre-line">{p.description}</p>
-        </section>
-      )}
-
       {p.related.length > 0 && (
-        <section className="mt-14">
-          <h2 className="text-2xl font-black text-gray-900 mb-5">Вам також може сподобатися</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <section className="max-w-7xl mx-auto px-4 md:px-8 pb-10">
+          <h2 className="text-xl font-bold mb-4">Вам також може сподобатися</h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-l border-t border-shop-line">
             {p.related.map(r => <ProductCard key={r.id} product={r} emoji={emoji} />)}
           </div>
         </section>
@@ -216,7 +220,7 @@ function NotifyForm({ productId }: { productId: string }) {
 
   if (done) {
     return (
-      <p className="mt-5 rounded-xl bg-card-green/50 p-4 text-base font-semibold text-forest-dark">
+      <p className="mt-5 rounded-lg bg-shop-green/10 p-4 text-base text-shop-green">
         ✓ Готово! Напишемо на {email}, щойно товар з’явиться.
       </p>
     )
@@ -237,12 +241,12 @@ function NotifyForm({ productId }: { productId: string }) {
 
   return (
     <form onSubmit={submit} className="mt-5">
-      <p className="text-base text-gray-700 mb-3">Залиште email — повідомимо, щойно товар знову буде в наявності.</p>
+      <p className="text-base text-shop-muted mb-3">Залиште email — повідомимо, щойно товар знову буде в наявності.</p>
       <div className="flex flex-col sm:flex-row gap-2">
         <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="ваш@email.com"
-          aria-label="Email" className="flex-1 h-14 rounded-xl border-2 border-gray-200 px-4 text-base outline-none focus:border-forest" />
+          aria-label="Email" className="flex-1 h-12 rounded-lg border border-shop-line px-4 text-base outline-none focus:border-shop-green" />
         <button type="submit" disabled={sending}
-          className="h-14 px-6 flex items-center justify-center gap-2 rounded-xl bg-forest text-base font-bold text-white hover:bg-forest-dark disabled:opacity-60">
+          className="h-12 px-6 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-base text-white hover:bg-shop-green-dark disabled:opacity-60">
           <Bell className="w-5 h-5" /> {sending ? 'Зачекайте…' : 'Повідомити мене'}
         </button>
       </div>

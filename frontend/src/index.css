@@ -8,6 +8,15 @@
   --color-card-blue: #C2E3F5;
   --color-card-green: #BBE3BB;
   --color-card-purple: #D8C8F0;
+
+  /* Shop (Rozetka-style marketplace palette) */
+  --color-shop-green: #00A046;
+  --color-shop-green-dark: #008C3D;
+  --color-shop-red: #F84147;
+  --color-shop-orange: #FFA900;
+  --color-shop-line: #E9E9E9;
+  --color-shop-text: #221F1F;
+  --color-shop-muted: #797878;
 }
 
 *, *::before, *::after {

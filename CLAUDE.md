@@ -254,7 +254,8 @@ For every new feature or slice:
   - Admin `app/shop_admin.py` (`/api/shop/admin/...`, router-level `require_admin`): product CRUD
     + photo upload, orders list (paid only / done hidden by default) + counts + status/ТТН/note
     update (moving to `shipping` emails the buyer; re-stocking emails subscribers).
-  - UI: `/shop` (Rozetka-style filter sidebar, URL-synced filters, jar-label `ProductCard`),
+  - UI follows Rozetka design (white page, `shop-*` palette tokens in `index.css`, flat tiles
+    split by 1px lines, collapsible filter sections, grid-density toggle): `/shop` (URL-synced filters),
     `/shop/:id`, `/shop/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
     (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин». Basket button (`ShopCartButton`) lives only on shop
     pages — never in the global header. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
