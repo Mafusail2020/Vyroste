@@ -26,7 +26,6 @@ function ProductView({ id }: { id: string }) {
   const cart = useCart()
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading')
-  const [qty, setQty] = useState(1)
 
   useEffect(() => {
     let cancelled = false
@@ -76,9 +75,10 @@ function ProductView({ id }: { id: string }) {
   const emoji = p.category?.emoji ?? '🫙'
   const inCart = cart.has(p.id)
 
+  const cartQty = cart.lines.find(l => l.product_id === p.id)?.quantity ?? 0
+
   function buy() {
-    if (inCart) { navigate(CART_PATH); return }
-    cart.add(p, qty)
+    cart.add(p, 1)
     toast.success(`«${displayTitle(p)}» додано в кошик`)
   }
 
@@ -122,16 +122,24 @@ function ProductView({ id }: { id: string }) {
               </p>
 
               {p.in_stock ? (
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <QtyStepper value={qty} onChange={setQty} />
+                inCart ? (
+                  // Already in the cart: quantity controls edit the cart directly («−» at 1 removes).
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <QtyStepper value={cartQty} onChange={n => cart.setQuantity(p.id, n)}
+                      onRemove={() => { cart.remove(p.id); toast(`«${displayTitle(p)}» прибрано з кошика`) }} />
+                    <button onClick={() => navigate(CART_PATH)}
+                      className="flex-1 min-w-48 h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
+                      <ShoppingCart className="w-6 h-6" />
+                      Оформити замовлення
+                    </button>
+                  </div>
+                ) : (
                   <button onClick={buy}
-                    className={`flex-1 min-w-48 h-12 flex items-center justify-center gap-2 rounded-lg text-lg transition-colors ${
-                      inCart ? 'border-2 border-shop-green text-shop-green hover:bg-shop-green/5' : 'bg-shop-green text-white hover:bg-shop-green-dark'
-                    }`}>
+                    className="mt-6 w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
                     <ShoppingCart className="w-6 h-6" />
-                    {inCart ? 'В кошику' : 'Купити'}
+                    Купити
                   </button>
-                </div>
+                )
               ) : (
                 <NotifyForm productId={p.id} />
               )}
