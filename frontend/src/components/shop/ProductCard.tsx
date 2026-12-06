@@ -10,6 +10,7 @@ import { useCart } from '../../contexts/CartContext'
 import { CART_PATH } from './ShopCartButton'
 import { formatUAH, type ShopProduct, type ShopTile } from '../../lib/shopTypes'
 import { flyToCart } from '../../lib/flyToCart'
+import FavoriteButton from './FavoriteButton'
 
 interface Props {
   /** A product, or a variant-group tile (price range + variant count). */
@@ -64,6 +65,10 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
           Новинка
         </span>
       )}
+
+      <span className="absolute top-3 right-3 z-10">
+        <FavoriteButton productId={product.id} title={product.title} />
+      </span>
 
       <Link to={href} data-fly-source className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
         {photos.length ? (

@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './contexts/AuthContext'
 import { CartProvider } from './contexts/CartContext'
+import { FavoritesProvider } from './contexts/FavoritesContext'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import HomePage from './pages/HomePage'
@@ -31,11 +32,13 @@ import ShopPage from './pages/ShopPage'
 import ProductPage from './pages/ProductPage'
 import CartPage from './pages/CartPage'
 import ShopOrderSuccessPage from './pages/ShopOrderSuccessPage'
+import FavoritesPage from './pages/FavoritesPage'
 
 export default function App() {
   return (
     <AuthProvider>
     <CartProvider>
+    <FavoritesProvider>
       <Toaster
         position="top-right"
         toastOptions={{ duration: 4000, style: { fontFamily: 'inherit', fontSize: '14px' } }}
@@ -62,6 +65,7 @@ export default function App() {
           <Route path="/map" element={<MapPage />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/shop/cart" element={<CartPage />} />
+          <Route path="/shop/favorites" element={<FavoritesPage />} />
           <Route path="/shop/order/success" element={<ShopOrderSuccessPage />} />
           <Route path="/shop/:id" element={<ProductPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
@@ -81,6 +85,7 @@ export default function App() {
           </Route>
         </Route>
       </Routes>
+    </FavoritesProvider>
     </CartProvider>
     </AuthProvider>
   )

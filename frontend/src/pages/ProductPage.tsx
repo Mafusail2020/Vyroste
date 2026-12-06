@@ -10,6 +10,8 @@ import ProductGallery from '../components/shop/ProductGallery'
 import TasteProfile from '../components/shop/TasteProfile'
 import QtyStepper from '../components/shop/QtyStepper'
 import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
+import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
+import FavoriteButton from '../components/shop/FavoriteButton'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail, type ProductVariant } from '../lib/shop'
@@ -101,7 +103,10 @@ function ProductView({ id }: { id: string }) {
               </>
             )}
           </nav>
-          <ShopCartButton />
+          <div className="flex gap-3">
+            <ShopFavoritesButton />
+            <ShopCartButton />
+          </div>
         </div>
 
         <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{displayTitle(p)}</h1>
@@ -129,6 +134,7 @@ function ProductView({ id }: { id: string }) {
                   <div className="mt-6 flex flex-wrap items-center gap-3 anim-slide-in">
                     <QtyStepper value={cartQty} onChange={n => cart.setQuantity(p.id, n)}
                       onRemove={() => { cart.remove(p.id); toast(`«${displayTitle(p)}» прибрано з кошика`) }} />
+                    <FavoriteButton productId={p.id} title={displayTitle(p)} variant="box" />
                     <button onClick={() => navigate(CART_PATH)}
                       className="flex-1 min-w-48 h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
                       <ShoppingCart className="w-6 h-6" />
@@ -136,11 +142,14 @@ function ProductView({ id }: { id: string }) {
                     </button>
                   </div>
                 ) : (
-                  <button onClick={buy}
-                    className="mt-6 w-full h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors anim-slide-in">
-                    <ShoppingCart className="w-6 h-6" />
-                    Купити
-                  </button>
+                  <div className="mt-6 flex gap-3 anim-slide-in">
+                    <button onClick={buy}
+                      className="flex-1 h-12 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-lg text-white hover:bg-shop-green-dark transition-colors">
+                      <ShoppingCart className="w-6 h-6" />
+                      Купити
+                    </button>
+                    <FavoriteButton productId={p.id} title={displayTitle(p)} variant="box" />
+                  </div>
                 )
               ) : (
                 <NotifyForm productId={p.id} />

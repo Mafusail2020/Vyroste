@@ -251,6 +251,9 @@ For every new feature or slice:
     in-stock variant, «від X ₴»; filters match single variants; collapse/sort/paging in Python).
     Product page: variant buttons linking to sibling pages. Admin: group/attribute/label
     fields + «Створити варіант» (hidden copy in the same group).
+  - «Обране» (favourites): product ids in localStorage (`FavoritesContext`, works for guests,
+    no DB). Heart toggle on tiles + product page (`FavoriteButton`), «Обране» header button and
+    `/shop/favorites` page (fetches by ids in batches of 60, prunes deleted/unpublished ids).
   - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
     `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;

@@ -8,6 +8,7 @@ import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import ShopCartButton from '../components/shop/ShopCartButton'
+import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
 import {
   getCategories, getFacets, getProducts, SHOP_SORTS,
   type ProductQuery, type ShopFacets, type ShopSort,
@@ -203,6 +204,7 @@ export default function ShopPage() {
               Знайти
             </button>
           </form>
+          <ShopFavoritesButton />
           <ShopCartButton />
         </div>
 
