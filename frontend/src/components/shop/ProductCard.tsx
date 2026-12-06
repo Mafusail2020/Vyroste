@@ -28,7 +28,7 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
   }
 
   return (
-    <article className={`group relative flex flex-col bg-white border-r border-b border-shop-line hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
+    <article className={`group relative flex flex-col bg-white border-r-2 border-b-2 border-shop-divider hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
       {isNew && (
         <span className="absolute top-3 left-3 z-10 rounded-full bg-shop-orange px-2.5 py-1 text-xs font-bold uppercase text-white">
           Новинка

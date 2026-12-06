@@ -15,6 +15,7 @@
   --color-shop-red: #E4555A;
   --color-shop-orange: #E3A01C;
   --color-shop-line: #E9E9E9;
+  --color-shop-divider: #D4D4D4;   /* 2px separators between tiles/areas */
   --color-shop-text: #221F1F;
   --color-shop-muted: #797878;
 }

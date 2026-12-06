@@ -207,7 +207,7 @@ export default function ShopPage() {
         </div>
 
         {/* Top bar: count · sort · grid density — spans the full width */}
-        <div className="mt-5 pb-4 border-b border-shop-line flex flex-wrap items-center gap-3">
+        <div className="mt-5 pb-4 border-b-2 border-shop-divider flex flex-wrap items-center gap-3">
           <button onClick={() => setDrawerOpen(true)}
             className="lg:hidden flex items-center gap-2 h-12 px-4 rounded-lg border border-shop-line text-base">
             <SlidersHorizontal className="w-5 h-5 text-shop-green" /> Фільтри
@@ -241,7 +241,7 @@ export default function ShopPage() {
 
       <div className="flex items-start">
         {/* Desktop sidebar — glued to the left, own scroll, thin divider to the grid */}
-        <aside className="hidden lg:block w-72 shrink-0 sticky top-[97px] max-h-[calc(100vh-97px)] overflow-y-auto border-r border-shop-line pl-8 pr-5 pb-6">
+        <aside className="hidden lg:block w-72 shrink-0 sticky top-[97px] max-h-[calc(100vh-97px)] overflow-y-auto border-r-2 border-shop-divider pl-8 pr-5 pb-6">
           {filters}
         </aside>
 
@@ -249,7 +249,7 @@ export default function ShopPage() {
           {loading ? (
             <div className={gridClass}>
               {Array.from({ length: 10 }, (_, i) => (
-                <div key={i} className="border-r border-b border-shop-line p-4 animate-pulse">
+                <div key={i} className="border-r-2 border-b-2 border-shop-divider p-4 animate-pulse">
                   <div className={`${compact ? 'h-36' : 'h-52'} bg-gray-100 rounded`} />
                   <div className="mt-3 h-4 bg-gray-100 rounded w-5/6" />
                   <div className="mt-2 h-4 bg-gray-100 rounded w-2/3" />
@@ -393,7 +393,7 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
 function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true)
   return (
-    <section className="border-t border-shop-line py-4">
+    <section className="border-t-2 border-shop-divider py-4">
       <button onClick={() => setOpen(o => !o)} aria-expanded={open}
         className="w-full flex items-center justify-between text-base font-bold">
         {title}

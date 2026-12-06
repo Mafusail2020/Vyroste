@@ -181,7 +181,7 @@ function ProductView({ id }: { id: string }) {
       {p.related.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 md:px-8 pb-10">
           <h2 className="text-xl font-bold mb-4">Вам також може сподобатися</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 border-l border-t border-shop-line">
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-l-2 border-t-2 border-shop-divider">
             {p.related.map(r => <ProductCard key={r.id} product={r} emoji={emoji} />)}
           </div>
         </section>
