@@ -119,9 +119,6 @@ function ProductView({ id }: { id: string }) {
 
           {/* Buy box */}
           <div className="space-y-4">
-            {p.variants.length > 1 && (
-              <VariantPicker variants={p.variants} currentId={p.id} attribute={p.variant_attribute} />
-            )}
             <div className="rounded-lg border border-shop-line p-6">
               <p className={`text-base ${p.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
                 {p.in_stock ? 'Є в наявності' : 'Немає в наявності'}
@@ -160,6 +157,10 @@ function ProductView({ id }: { id: string }) {
                 <NotifyForm productId={p.id} />
               )}
             </div>
+
+            {p.variants.length > 1 && (
+              <VariantPicker variants={p.variants} currentId={p.id} attribute={p.variant_attribute} />
+            )}
 
             {Object.keys(p.taste ?? {}).length > 0 && (
               <section className="pt-2">
