@@ -1,8 +1,8 @@
-/* /shop/:id — product detail: gallery, price, quantity, «У кошик» / «Купити зараз»,
- * delivery info, description, «Повідомити, коли з'явиться», related products. */
+/* /shop/:id — product detail: gallery on the left; buy box + description on the
+ * right; «Повідомити, коли з'явиться» when out of stock; related products below. */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Bell, CreditCard, ShoppingCart, Truck } from 'lucide-react'
+import { Bell, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
@@ -162,42 +162,15 @@ function ProductView({ id }: { id: string }) {
               )}
             </div>
 
-            <div className="rounded-lg border border-shop-line divide-y divide-shop-line">
-              <div className="flex gap-4 p-5">
-                <Truck className="w-6 h-6 text-shop-muted shrink-0" />
-                <div>
-                  <p className="font-bold">Доставка</p>
-                  <p className="mt-1 text-base text-shop-muted">Нова Пошта або Укрпошта по всій Україні. Вартість — за тарифами перевізника, сплачується при отриманні.</p>
-                </div>
-              </div>
-              <div className="flex gap-4 p-5">
-                <CreditCard className="w-6 h-6 text-shop-muted shrink-0" />
-                <div>
-                  <p className="font-bold">Оплата</p>
-                  <p className="mt-1 text-base text-shop-muted">Карткою онлайн: Visa, Mastercard, Apple Pay, Google Pay.</p>
-                </div>
-              </div>
-            </div>
-
-            {p.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {p.tags.map(t => (
-                  <Link key={t} to={`/shop?tags=${encodeURIComponent(t)}`}
-                    className="rounded-full border border-shop-line px-3 py-1 text-sm hover:border-shop-green">
-                    {t}
-                  </Link>
-                ))}
-              </div>
+            {p.description && (
+              <section className="pt-2">
+                <h2 className="text-xl font-bold mb-2">Опис</h2>
+                <p className="text-base leading-relaxed whitespace-pre-line">{p.description}</p>
+              </section>
             )}
           </div>
         </div>
 
-        {p.description && (
-          <section className="mt-12 pt-8 border-t border-shop-line max-w-4xl">
-            <h2 className="text-xl font-bold mb-3">Опис</h2>
-            <p className="text-base leading-relaxed whitespace-pre-line">{p.description}</p>
-          </section>
-        )}
       </div>
 
       {p.related.length > 0 && (
