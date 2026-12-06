@@ -65,6 +65,25 @@ PRODUCTS = [
 ]
 
 
+# Demo taste profiles (migration 021): sweet / salty / sour / spicy / bitter, 1..5.
+DEMO_TASTE = {
+    "Полуничне варення «Бабусине»":     {"sweet": 5, "sour": 1},
+    "Вишневе варення без кісточок":     {"sweet": 4, "sour": 2},
+    "Абрикосовий джем з мигдалем":      {"sweet": 4, "sour": 1, "bitter": 1},
+    "Чорносмородиновий джем без цукру": {"sweet": 2, "sour": 4},
+    "Айвове варення скибочками":        {"sweet": 4, "sour": 2},
+    "Пастила яблучна натуральна":       {"sweet": 3, "sour": 2},
+    "Горіхи в меду":                    {"sweet": 4, "bitter": 1},
+    "Цукати з апельсинової кірки":      {"sweet": 4, "sour": 1, "bitter": 2},
+    "Огірки мариновані хрусткі":        {"salty": 4, "sour": 3, "spicy": 1},
+    "Помідори в желе":                  {"salty": 3, "sour": 2, "sweet": 2},
+    "Аджика гостра домашня":            {"spicy": 5, "salty": 3, "sour": 1},
+    "Капуста квашена з журавлиною":     {"sour": 4, "salty": 3},
+    "Мед липовий":                      {"sweet": 5},
+    "Мед гречаний":                     {"sweet": 4, "bitter": 2},
+    "Чай трав'яний «Карпатський збір»": {"bitter": 2},
+}
+
 DEMO_EMAIL_DOMAIN = "@example.com"   # reserved domain — order emails go nowhere
 
 # (buyer, phone, email, delivery, city, branch, address, comment, status, paid, ttn, days_ago, [(title, qty)])
@@ -115,6 +134,21 @@ def seed_orders(sb, dry_run: bool) -> None:
         ]).execute()
 
 
+def seed_tastes(sb) -> None:
+    """Fill taste only where it is still empty (needs migration 021)."""
+    try:
+        rows = sb.table("shop_products").select("id,title,taste").in_("title", list(DEMO_TASTE)).execute().data or []
+    except Exception:
+        print("Skipping tastes — run migrations/021_shop_taste.sql first.")
+        return
+    n = 0
+    for r in rows:
+        if not r.get("taste"):
+            sb.table("shop_products").update({"taste": DEMO_TASTE[r["title"]]}).eq("id", r["id"]).execute()
+            n += 1
+    print(f"Set taste on {n} demo product(s).")
+
+
 def remove_demo(sb) -> None:
     orders = sb.table("shop_orders").delete().like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
     titles = [p[1] for p in PRODUCTS]
@@ -156,6 +190,8 @@ def main(dry_run: bool) -> None:
     if rows and not dry_run:
         sb.table("shop_products").insert(rows).execute()
     seed_orders(sb, dry_run)
+    if not dry_run:
+        seed_tastes(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 

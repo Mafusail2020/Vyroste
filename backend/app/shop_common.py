@@ -27,10 +27,12 @@ ORDER_STATUS_LABELS = {
     "cancelled": "Скасовано",
 }
 
-PRODUCT_FIELDS = (
-    "id,category_id,title,description,price,unit,photos,tags,in_stock,"
-    "is_published,views,created_at,updated_at"
-)
+# "*" so the API keeps working whether or not optional columns (e.g. `taste`,
+# migration 021) exist yet; shop_products has no private columns.
+PRODUCT_FIELDS = "*"
+
+# Taste profile keys (migration 021); values 1..5, each optional.
+TASTES = ("sweet", "salty", "sour", "spicy", "bitter")
 
 
 # ── Row normalisation ────────────────────────────────────────────────────────
@@ -40,6 +42,7 @@ def norm_product(p: dict) -> dict:
     p["price"] = float(p.get("price") or 0)
     p["photos"] = p.get("photos") or []
     p["tags"] = p.get("tags") or []
+    p["taste"] = {k: v for k, v in (p.get("taste") or {}).items() if k in TASTES}
     return p
 
 

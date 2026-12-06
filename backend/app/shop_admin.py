@@ -18,6 +18,7 @@ from app.shop_common import (
     IMAGE_BUCKET,
     ORDER_STATUSES,
     PRODUCT_FIELDS,
+    TASTES,
     UNITS,
     attach_items,
     fetch_order,
@@ -156,6 +157,23 @@ class _ProductValidators(BaseModel):
     def _tags(cls, v):
         return _clean_tags(v) if v is not None else v
 
+    @field_validator("taste", check_fields=False)
+    @classmethod
+    def _taste(cls, v):
+        """Keep known keys with values 1..5; 0/None means «not set» and is dropped."""
+        if v is None:
+            return v
+        out = {}
+        for k, val in v.items():
+            if k not in TASTES:
+                raise ValueError(f"Невідомий смак: {k}")
+            if val in (None, 0):
+                continue
+            if not isinstance(val, int) or isinstance(val, bool) or not 1 <= val <= 5:
+                raise ValueError("Смак оцінюється від 1 до 5")
+            out[k] = val
+        return out
+
     @field_validator("photos", check_fields=False)
     @classmethod
     def _photos(cls, v):
@@ -172,6 +190,7 @@ class ProductCreate(_ProductValidators):
     tags: list[str] = []
     in_stock: bool = True
     is_published: bool = False
+    taste: dict[str, int | None] = {}
 
 
 class ProductUpdate(_ProductValidators):
@@ -184,6 +203,7 @@ class ProductUpdate(_ProductValidators):
     tags: list[str] | None = None
     in_stock: bool | None = None
     is_published: bool | None = None
+    taste: dict[str, int | None] | None = None
 
 
 class OrderUpdate(BaseModel):

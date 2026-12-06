@@ -11,6 +11,17 @@ export type ShopUnit = (typeof SHOP_UNITS)[number]
 /** Suggested tags (free text is still allowed). */
 export const SHOP_TAG_SUGGESTIONS = ['домашнє', 'без цукру', 'органічне', 'гостре', 'новинка', 'сезонне'] as const
 
+/** Optional taste profile (migration 021): each 1..5, missing = not set. */
+export const TASTES = [
+  { key: 'sweet',  label: 'Солодкість', emoji: '🍬' },
+  { key: 'salty',  label: 'Солоність',  emoji: '🧂' },
+  { key: 'sour',   label: 'Кислість',   emoji: '🍋' },
+  { key: 'spicy',  label: 'Гострість',  emoji: '🌶️' },
+  { key: 'bitter', label: 'Гіркість',   emoji: '☕' },
+] as const
+export type TasteKey = (typeof TASTES)[number]['key']
+export type Taste = Partial<Record<TasteKey, number>>
+
 export const ORDER_STATUSES = ['pending', 'shipping', 'done', 'cancelled'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -54,6 +65,8 @@ export interface ShopProduct {
   tags: string[]
   in_stock: boolean
   is_published: boolean
+  /** Empty object when the admin set no taste. */
+  taste: Taste
   views: number
   created_at: string
   updated_at: string

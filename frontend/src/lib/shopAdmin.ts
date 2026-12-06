@@ -3,7 +3,7 @@
  * Every call requires an admin bearer token (attached by the axios instance).
  */
 import api from './api'
-import type { OrderStatus, ShopCategory, ShopOrder, ShopProduct, ShopUnit } from './shopTypes'
+import type { OrderStatus, ShopCategory, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
 
 const BASE = '/api/shop/admin'
 
@@ -41,6 +41,7 @@ export interface ProductInput {
   tags: string[]
   in_stock: boolean
   is_published: boolean
+  taste: Taste
 }
 
 export type ProductPatch = Partial<ProductInput>

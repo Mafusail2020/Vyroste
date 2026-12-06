@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import ProductGallery from '../components/shop/ProductGallery'
+import TasteProfile from '../components/shop/TasteProfile'
 import QtyStepper from '../components/shop/QtyStepper'
 import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
 import { useAuth } from '../contexts/AuthContext'
@@ -132,6 +133,13 @@ function ProductView({ id }: { id: string }) {
                 <NotifyForm productId={p.id} />
               )}
             </div>
+
+            {Object.keys(p.taste ?? {}).length > 0 && (
+              <section className="pt-2">
+                <h2 className="text-xl font-bold mb-3">Смак</h2>
+                <TasteProfile taste={p.taste} />
+              </section>
+            )}
 
             {p.description && (
               <section className="pt-2">

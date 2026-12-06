@@ -17,7 +17,9 @@ import {
   type ShopCategory,
   type ShopProduct,
   type ShopUnit,
+  type Taste,
 } from '../../lib/shopTypes'
+import TasteProfile from '../shop/TasteProfile'
 
 /* ─── Form state ─────────────────────────────────────────────────────────── */
 
@@ -32,6 +34,7 @@ interface ProductForm {
   tags: string[]
   in_stock: boolean
   is_published: boolean
+  taste: Taste
 }
 
 interface Editor {
@@ -56,6 +59,7 @@ function emptyForm(): ProductForm {
     tags: [],
     in_stock: true,
     is_published: true,
+    taste: {},
   }
 }
 
@@ -70,6 +74,7 @@ function formFromProduct(p: ShopProduct): ProductForm {
     tags: [...p.tags],
     in_stock: p.in_stock,
     is_published: p.is_published,
+    taste: { ...(p.taste ?? {}) },
   }
 }
 
@@ -294,6 +299,7 @@ export default function AdminShopProducts() {
       tags,
       in_stock: f.in_stock,
       is_published: f.is_published,
+      taste: f.taste,
     }
 
     setSaving(true)
@@ -576,6 +582,14 @@ export default function AdminShopProducts() {
                       : '📷 Додати фото'}
                   </label>
                   <p className="text-sm text-gray-400 mt-1.5">Перше фото — обкладинка товару. Стрілками можна змінити порядок. До 5 МБ кожне.</p>
+                </div>
+
+                {/* Taste profile (optional) */}
+                <div>
+                  <p className="text-sm font-bold text-gray-700 mb-1">Смак <span className="font-normal text-gray-400">(необов’язково)</span></p>
+                  <p className="text-sm text-gray-400 mb-3">Натисніть на значок, щоб задати рівень від 1 до 5. Повторне натискання — прибрати. Порожні шкали покупці не бачать.</p>
+                  <TasteProfile taste={editor.form.taste}
+                    onChange={(key, value) => patchForm({ taste: { ...editor.form.taste, [key]: value } })} />
                 </div>
 
                 {/* Flags */}

@@ -241,6 +241,9 @@ For every new feature or slice:
     shop_orders, shop_order_items, shop_stock_alerts). Order `status` pending → shipping → done
     (or cancelled); `payment_status` unpaid|paid — unpaid = abandoned checkout.
   - **Supabase Storage**: create a public bucket `shop-images` (product photos).
+  - Migration `021_shop_taste.sql`: optional `taste` JSONB on shop_products
+    (sweet/salty/sour/spicy/bitter, each 1..5). Admin sets it in the product form; the product
+    page shows a «Смак» section (emoji scales) only for the tastes that are set.
   - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
     `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;
