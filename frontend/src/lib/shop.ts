@@ -1,6 +1,6 @@
 /** Public shop API (catalog, checkout, buyer orders). Types live in shopTypes.ts. */
 import api from './api'
-import type { DeliveryMethod, OrderStatus, PaymentStatus, ShopCategory, ShopOrder, ShopProduct } from './shopTypes'
+import type { DeliveryMethod, OrderStatus, PaymentStatus, ShopCategory, ShopOrder, ShopProduct, ShopTile } from './shopTypes'
 
 export const SHOP_SORTS = {
   new: 'Новинки',
@@ -23,7 +23,7 @@ export interface ProductQuery {
 }
 
 export interface ProductPage {
-  items: ShopProduct[]
+  items: ShopTile[]
   total: number
   page: number
   per_page: number
@@ -35,9 +35,20 @@ export interface ShopFacets {
   price_max: number
 }
 
+export interface ProductVariant {
+  id: string
+  variant_label: string
+  price: number
+  in_stock: boolean
+}
+
 export interface ProductDetail extends ShopProduct {
   category: ShopCategory | null
-  related: ShopProduct[]
+  /** Sibling variants incl. this one (empty when not in a group). */
+  variants: ProductVariant[]
+  /** e.g. «Об'єм». */
+  variant_attribute: string
+  related: ShopTile[]
 }
 
 export interface CheckoutInput {

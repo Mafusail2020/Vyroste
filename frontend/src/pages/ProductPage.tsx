@@ -12,8 +12,8 @@ import QtyStepper from '../components/shop/QtyStepper'
 import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
-import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail } from '../lib/shop'
-import { formatUAH } from '../lib/shopTypes'
+import { apiErrorMessage, getProduct, subscribeBackInStock, type ProductDetail, type ProductVariant } from '../lib/shop'
+import { displayTitle, formatUAH } from '../lib/shopTypes'
 
 export default function ProductPage() {
   const { id = '' } = useParams()
@@ -79,7 +79,7 @@ function ProductView({ id }: { id: string }) {
   function buy() {
     if (inCart) { navigate(CART_PATH); return }
     cart.add(p, qty)
-    toast.success(`«${p.title}» додано в кошик`)
+    toast.success(`«${displayTitle(p)}» додано в кошик`)
   }
 
   const crumb = 'text-shop-muted hover:text-shop-red'
@@ -102,13 +102,16 @@ function ProductView({ id }: { id: string }) {
           <ShopCartButton />
         </div>
 
-        <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{p.title}</h1>
+        <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{displayTitle(p)}</h1>
 
         <div className="mt-6 grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12">
           <ProductGallery photos={photos} title={p.title} emoji={emoji} dimmed={!p.in_stock} />
 
           {/* Buy box */}
           <div className="space-y-4">
+            {p.variants.length > 1 && (
+              <VariantPicker variants={p.variants} currentId={p.id} attribute={p.variant_attribute} />
+            )}
             <div className="rounded-lg border border-shop-line p-6">
               <p className={`text-base ${p.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
                 {p.in_stock ? 'Є в наявності' : 'Немає в наявності'}
@@ -160,6 +163,41 @@ function ProductView({ id }: { id: string }) {
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+/** Rozetka-style variant buttons: each opens that variant's own page;
+ *  current = green outline, out of stock = dashed + struck through. */
+function VariantPicker({ variants, currentId, attribute }: {
+  variants: ProductVariant[]; currentId: string; attribute: string
+}) {
+  const current = variants.find(v => v.id === currentId)
+  return (
+    <div className="rounded-lg border border-shop-line p-6">
+      <p className="text-base text-shop-muted">
+        {attribute || 'Варіант'}: <strong className="text-shop-text">{current?.variant_label}</strong>
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        {variants.map(v => {
+          const active = v.id === currentId
+          const cls = active
+            ? 'border-shop-green bg-shop-green/5 text-shop-text'
+            : v.in_stock
+              ? 'border-shop-line text-shop-text hover:border-shop-green'
+              : 'border-dashed border-shop-line text-shop-muted hover:border-shop-muted'
+          return (
+            <Link key={v.id} to={`/shop/${v.id}`} replace aria-current={active ? 'true' : undefined}
+              title={v.in_stock ? undefined : 'Немає в наявності'}
+              className={`relative min-w-20 h-12 px-5 flex items-center justify-center rounded-lg border text-base transition-colors ${cls}`}>
+              {v.variant_label}
+              {!v.in_stock && (
+                <span className="absolute left-1/2 top-1/2 w-9 h-px bg-shop-muted -translate-x-1/2 -translate-y-1/2 rotate-[35deg]" aria-hidden="true" />
+              )}
+            </Link>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -42,6 +42,8 @@ MAX_TAGS = 20
 MAX_TAG_LEN = 40
 MAX_PHOTOS = 12
 MAX_TTN = 64
+MAX_VARIANT_LABEL = 60
+MAX_ATTRIBUTE = 40
 MAX_NOTE = 2000
 ORDERS_LIMIT = 500
 
@@ -113,6 +115,14 @@ def _ensure_category(sb, category_id: str | None) -> None:
         raise HTTPException(422, "Категорію не знайдено")
 
 
+def _ensure_group(sb, group_id: str | None) -> None:
+    if group_id is None:
+        return
+    res = sb.table("shop_variant_groups").select("id").eq("id", group_id).maybe_single().execute()
+    if not (res and res.data):
+        raise HTTPException(422, "Групу варіантів не знайдено")
+
+
 # ── Schemas ─────────────────────────────────────────────────────────────────
 
 class _ProductValidators(BaseModel):
@@ -157,6 +167,20 @@ class _ProductValidators(BaseModel):
     def _tags(cls, v):
         return _clean_tags(v) if v is not None else v
 
+    @field_validator("variant_group", check_fields=False, mode="before")
+    @classmethod
+    def _variant_group(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        if not _valid_uuid(v):
+            raise ValueError("Некоректна група варіантів")
+        return str(v)
+
+    @field_validator("variant_label", check_fields=False)
+    @classmethod
+    def _variant_label(cls, v):
+        return " ".join(v.split())[:MAX_VARIANT_LABEL] if v is not None else v
+
     @field_validator("taste", check_fields=False)
     @classmethod
     def _taste(cls, v):
@@ -191,6 +215,8 @@ class ProductCreate(_ProductValidators):
     in_stock: bool = True
     is_published: bool = False
     taste: dict[str, int | None] = {}
+    variant_group: str | None = None
+    variant_label: str = ""
 
 
 class ProductUpdate(_ProductValidators):
@@ -204,6 +230,8 @@ class ProductUpdate(_ProductValidators):
     in_stock: bool | None = None
     is_published: bool | None = None
     taste: dict[str, int | None] | None = None
+    variant_group: str | None = None
+    variant_label: str | None = None
 
 
 class OrderUpdate(BaseModel):
@@ -255,7 +283,14 @@ def list_products(q: str | None = None, category_id: str | None = None):
 def create_product(body: ProductCreate):
     sb = get_supabase()
     _ensure_category(sb, body.category_id)
-    r = sb.table("shop_products").insert(body.model_dump()).execute()
+    _ensure_group(sb, body.variant_group)
+    data = body.model_dump()
+    # Optional columns (migrations 021/022) only when used, so creating
+    # products keeps working before those migrations are applied.
+    for k, empty in (("taste", {}), ("variant_group", None), ("variant_label", "")):
+        if data.get(k) == empty:
+            data.pop(k)
+    r = sb.table("shop_products").insert(data).execute()
     if not r.data:
         raise HTTPException(500, "Не вдалося створити товар")
     return norm_product(r.data[0])
@@ -270,12 +305,14 @@ def update_product(product_id: str, body: ProductUpdate):
     # (NOT NULL) column an explicit null just means "leave unchanged".
     data = {
         k: v for k, v in body.model_dump(exclude_unset=True).items()
-        if v is not None or k == "category_id"
+        if v is not None or k in ("category_id", "variant_group")
     }
     if not data:
         raise HTTPException(400, "Nothing to update")
     if "category_id" in data:
         _ensure_category(sb, data["category_id"])
+    if "variant_group" in data:
+        _ensure_group(sb, data["variant_group"])
 
     old_res = (
         sb.table("shop_products").select("id,in_stock,is_published")
@@ -333,6 +370,84 @@ async def upload_image(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(500, f"Upload failed: {e}")
     return {"url": sb.storage.from_(IMAGE_BUCKET).get_public_url(path)}
+
+
+# ── Variant groups ──────────────────────────────────────────────────────────
+
+class GroupBody(BaseModel):
+    attribute: str = Field(default="Варіант", min_length=1, max_length=MAX_ATTRIBUTE)
+
+    @field_validator("attribute")
+    @classmethod
+    def _attr(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Вкажіть назву характеристики, напр. «Об'єм»")
+        return v
+
+
+@router.get("/variant-groups")
+def list_variant_groups():
+    """Groups that contain at least one product, with their members."""
+    sb = get_supabase()
+    groups = sb.table("shop_variant_groups").select("*").order("created_at").execute().data or []
+    members = (
+        sb.table("shop_products").select("id,title,variant_label,variant_group")
+        .not_.is_("variant_group", "null").execute().data or []
+    )
+    by_group: dict[str, list] = {}
+    for m in members:
+        by_group.setdefault(m["variant_group"], []).append(
+            {"id": m["id"], "title": m["title"], "variant_label": m.get("variant_label") or ""})
+    return [{**g, "products": by_group[g["id"]]} for g in groups if g["id"] in by_group]
+
+
+@router.post("/variant-groups", status_code=201)
+def create_variant_group(body: GroupBody):
+    r = get_supabase().table("shop_variant_groups").insert({"attribute": body.attribute}).execute()
+    if not r.data:
+        raise HTTPException(500, "Не вдалося створити групу")
+    return r.data[0]
+
+
+@router.patch("/variant-groups/{group_id}")
+def rename_variant_group(group_id: str, body: GroupBody):
+    _require_uuid(group_id, "Group")
+    r = get_supabase().table("shop_variant_groups").update({"attribute": body.attribute}).eq("id", group_id).execute()
+    if not r.data:
+        raise HTTPException(404, "Group not found")
+    return r.data[0]
+
+
+class VariantCopyBody(BaseModel):
+    """Used only when the source product is not in a group yet."""
+    attribute: str = Field(default="Варіант", min_length=1, max_length=MAX_ATTRIBUTE)
+
+
+@router.post("/products/{product_id}/variant", status_code=201)
+def create_variant_copy(product_id: str, body: VariantCopyBody = VariantCopyBody()):
+    """«Створити варіант»: put the product in a group (creating one if needed) and
+    add a hidden copy to the same group for the admin to adjust (label, price, photos)."""
+    _require_uuid(product_id, "Product")
+    sb = get_supabase()
+    res = sb.table("shop_products").select(PRODUCT_FIELDS).eq("id", product_id).maybe_single().execute()
+    src = res.data if res else None
+    if not src:
+        raise HTTPException(404, "Product not found")
+
+    group = src.get("variant_group")
+    if not group:
+        g = sb.table("shop_variant_groups").insert({"attribute": " ".join(body.attribute.split()) or "Варіант"}).execute()
+        group = g.data[0]["id"]
+        sb.table("shop_products").update({"variant_group": group, "updated_at": _now()}).eq("id", product_id).execute()
+
+    copy = {k: src.get(k) for k in (
+        "category_id", "title", "description", "price", "unit", "photos", "tags", "in_stock", "taste")}
+    copy.update({"variant_group": group, "variant_label": "", "is_published": False})
+    r = sb.table("shop_products").insert(copy).execute()
+    if not r.data:
+        raise HTTPException(500, "Не вдалося створити варіант")
+    return norm_product(r.data[0])
 
 
 # ── Orders ──────────────────────────────────────────────────────────────────

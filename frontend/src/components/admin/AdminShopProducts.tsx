@@ -3,11 +3,16 @@ import { toast } from 'react-hot-toast'
 import {
   apiErrorMessage,
   createProduct,
+  createVariantCopy,
+  createVariantGroup,
   deleteProduct,
   fetchShopCategories,
   listProducts,
+  listVariantGroups,
+  renameVariantGroup,
   updateProduct,
   uploadProductPhoto,
+  type VariantGroup,
   type ProductInput,
 } from '../../lib/shopAdmin'
 import {
@@ -35,6 +40,11 @@ interface ProductForm {
   in_stock: boolean
   is_published: boolean
   taste: Taste
+  /** '' = no group, '__new__' = create a group on save, else group id. */
+  variant_group: string
+  /** Attribute name of the chosen/new group, e.g. «Об'єм». */
+  variant_attribute: string
+  variant_label: string
 }
 
 interface Editor {
@@ -47,6 +57,7 @@ type ToggleField = 'in_stock' | 'is_published'
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 const DEFAULT_EMOJI = '🧺'
+const NEW_GROUP = '__new__'
 
 function emptyForm(): ProductForm {
   return {
@@ -60,6 +71,9 @@ function emptyForm(): ProductForm {
     in_stock: true,
     is_published: true,
     taste: {},
+    variant_group: '',
+    variant_attribute: '',
+    variant_label: '',
   }
 }
 
@@ -75,6 +89,9 @@ function formFromProduct(p: ShopProduct): ProductForm {
     in_stock: p.in_stock,
     is_published: p.is_published,
     taste: { ...(p.taste ?? {}) },
+    variant_group: p.variant_group ?? '',
+    variant_attribute: '',
+    variant_label: p.variant_label ?? '',
   }
 }
 
@@ -130,7 +147,8 @@ export default function AdminShopProducts() {
   const [tagInput, setTagInput] = useState('')
   const [uploading, setUploading] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [errors, setErrors] = useState<{ title?: string; price?: string }>({})
+  const [errors, setErrors] = useState<{ title?: string; price?: string; variant?: string }>({})
+  const [groups, setGroups] = useState<VariantGroup[]>([])
 
   const requestSeq = useRef(0)
 
@@ -139,6 +157,7 @@ export default function AdminShopProducts() {
     const seq = ++requestSeq.current
     listProducts({ q: q.trim(), category_id: categoryFilter })
       .then(rows => { if (seq === requestSeq.current) setProducts(rows) })
+    listVariantGroups().then(setGroups)
       .catch(() => { if (seq === requestSeq.current) toast.error('Не вдалось завантажити товари') })
       .finally(() => { if (seq === requestSeq.current) setLoading(false) })
   }
@@ -207,9 +226,34 @@ export default function AdminShopProducts() {
   }
 
   function openEdit(p: ShopProduct) {
-    setEditor({ id: p.id, form: formFromProduct(p) })
+    const form = formFromProduct(p)
+    form.variant_attribute = groups.find(g => g.id === form.variant_group)?.attribute ?? ''
+    setEditor({ id: p.id, form })
     setTagInput('')
     setErrors({})
+  }
+
+  /** Copy the product into its variant group (group created if needed), then edit the copy. */
+  async function makeVariant(p: ShopProduct) {
+    const key = `${p.id}:variant`
+    if (busy[key]) return
+    setBusy(b => ({ ...b, [key]: true }))
+    try {
+      const copy = await createVariantCopy(p.id, 'Обʼєм')
+      const fresh = await listVariantGroups()
+      setGroups(fresh)
+      load()
+      const form = formFromProduct(copy)
+      form.variant_attribute = fresh.find(g => g.id === form.variant_group)?.attribute ?? ''
+      setEditor({ id: copy.id, form })
+      setTagInput('')
+      setErrors({})
+      toast.success('Створено прихований варіант — вкажіть його назву й ціну')
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Не вдалось створити варіант'))
+    } finally {
+      setBusy(b => ({ ...b, [key]: false }))
+    }
   }
 
   function closeEditor() {
@@ -274,11 +318,13 @@ export default function AdminShopProducts() {
     const f = editor.form
     const title = f.title.trim()
     const price = parsePrice(f.price)
-    const nextErrors: { title?: string; price?: string } = {}
+    const nextErrors: { title?: string; price?: string; variant?: string } = {}
     if (!title) nextErrors.title = 'Вкажіть назву товару'
     if (price === null) nextErrors.price = 'Вкажіть ціну числом, наприклад 120 або 45,50'
+    if (f.variant_group && !f.variant_label.trim()) nextErrors.variant = 'Вкажіть варіант, напр. «1 л»'
+    if (f.variant_group === NEW_GROUP && !f.variant_attribute.trim()) nextErrors.variant = 'Вкажіть характеристику, напр. «Обʼєм»'
     setErrors(nextErrors)
-    if (nextErrors.title || nextErrors.price || price === null) {
+    if (nextErrors.title || nextErrors.price || nextErrors.variant || price === null) {
       toast.error('Заповніть обовʼязкові поля')
       return
     }
@@ -300,10 +346,22 @@ export default function AdminShopProducts() {
       in_stock: f.in_stock,
       is_published: f.is_published,
       taste: f.taste,
+      variant_group: null,
+      variant_label: f.variant_group ? f.variant_label.trim() : '',
     }
 
     setSaving(true)
     try {
+      // Variant group: create a new one, or rename the chosen one's attribute if edited.
+      if (f.variant_group === NEW_GROUP) {
+        body.variant_group = (await createVariantGroup(f.variant_attribute.trim())).id
+      } else if (f.variant_group) {
+        body.variant_group = f.variant_group
+        const g = groups.find(x => x.id === f.variant_group)
+        if (g && f.variant_attribute.trim() && f.variant_attribute.trim() !== g.attribute) {
+          await renameVariantGroup(g.id, f.variant_attribute.trim())
+        }
+      }
       if (editor.id) {
         await updateProduct(editor.id, body)
         toast.success('Зміни збережено')
@@ -393,7 +451,14 @@ export default function AdminShopProducts() {
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-gray-800 text-base leading-snug">{p.title}</h3>
+                    <h3 className="font-bold text-gray-800 text-base leading-snug">
+                      {p.title}
+                      {p.variant_label && (
+                        <span className="ml-2 align-middle inline-block rounded-full bg-card-purple px-2.5 py-0.5 text-xs font-bold text-navy">
+                          {p.variant_label}
+                        </span>
+                      )}
+                    </h3>
                     <p className="text-sm text-gray-500 mt-0.5">
                       {cat ? `${cat.emoji} ${cat.name}` : 'Без категорії'}
                     </p>
@@ -414,6 +479,11 @@ export default function AdminShopProducts() {
                     <button onClick={() => openEdit(p)}
                       className="px-4 py-2 rounded-xl bg-card-blue text-navy text-sm font-bold hover:brightness-95 transition">
                       ✏️ Редагувати
+                    </button>
+                    <button onClick={() => makeVariant(p)} disabled={!!busy[`${p.id}:variant`]}
+                      title="Створити копію в тій самій групі (напр. інший обʼєм)"
+                      className="px-4 py-2 rounded-xl bg-card-purple text-navy text-sm font-bold hover:brightness-95 transition disabled:opacity-50">
+                      ➕ Створити варіант
                     </button>
                     {confirmDelete === p.id ? (
                       <div className="flex items-center gap-2">
@@ -582,6 +652,47 @@ export default function AdminShopProducts() {
                       : '📷 Додати фото'}
                   </label>
                   <p className="text-sm text-gray-400 mt-1.5">Перше фото — обкладинка товару. Стрілками можна змінити порядок. До 5 МБ кожне.</p>
+                </div>
+
+                {/* Variants (optional) */}
+                <div>
+                  <p className="text-sm font-bold text-gray-700 mb-1">Варіанти <span className="font-normal text-gray-400">(необовʼязково)</span></p>
+                  <p className="text-sm text-gray-400 mb-3">Один товар у різних обʼємах чи вагах. Варіанти однієї групи показуються в магазині однією карткою, а на сторінці товару — кнопками.</p>
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <label className="block">
+                      <span className={labelCls}>Група</span>
+                      <select value={editor.form.variant_group}
+                        onChange={e => {
+                          const v = e.target.value
+                          const g = groups.find(x => x.id === v)
+                          patchForm({ variant_group: v, variant_attribute: g?.attribute ?? (v === NEW_GROUP ? 'Обʼєм' : '') })
+                        }}
+                        className={inputCls}>
+                        <option value="">— Без групи —</option>
+                        {groups.map(g => (
+                          <option key={g.id} value={g.id}>
+                            {g.attribute}: {g.products.map(x => x.variant_label || x.title).join(' · ')}
+                          </option>
+                        ))}
+                        <option value={NEW_GROUP}>+ Нова група…</option>
+                      </select>
+                    </label>
+                    {editor.form.variant_group && (
+                      <>
+                        <label className="block">
+                          <span className={labelCls}>Характеристика</span>
+                          <input value={editor.form.variant_attribute} placeholder="Обʼєм"
+                            onChange={e => patchForm({ variant_attribute: e.target.value })} className={inputCls} />
+                        </label>
+                        <label className="block">
+                          <span className={labelCls}>Цей варіант</span>
+                          <input value={editor.form.variant_label} placeholder="1 л"
+                            onChange={e => patchForm({ variant_label: e.target.value })} className={inputCls} />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                  {errors.variant && <p className="text-sm font-semibold text-red-600 mt-1.5">{errors.variant}</p>}
                 </div>
 
                 {/* Taste profile (optional) */}

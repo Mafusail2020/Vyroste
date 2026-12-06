@@ -84,6 +84,13 @@ DEMO_TASTE = {
     "Чай трав'яний «Карпатський збір»": {"bitter": 2},
 }
 
+# Demo variant groups (migration 022): base product title → (attribute, its label,
+# [(extra label, price, unit, in_stock)]). Extra variants copy the base product.
+DEMO_VARIANTS = {
+    "Полуничне варення «Бабусине»": ("Обʼєм", "0.5 л", [("1 л", 290, "банка 1 л", True)]),
+    "Мед липовий": ("Обʼєм", "0.5 л", [("1 л", 480, "банка 1 л", True), ("3 л", 1350, "упаковка", False)]),
+}
+
 DEMO_EMAIL_DOMAIN = "@example.com"   # reserved domain — order emails go nowhere
 
 # (buyer, phone, email, delivery, city, branch, address, comment, status, paid, ttn, days_ago, [(title, qty)])
@@ -149,10 +156,36 @@ def seed_tastes(sb) -> None:
     print(f"Set taste on {n} demo product(s).")
 
 
+def seed_variants(sb) -> None:
+    """Group demo products into variants (needs migration 022). Skips groups already made."""
+    try:
+        sb.table("shop_variant_groups").select("id").limit(1).execute()
+    except Exception:
+        print("Skipping variants — run migrations/022_shop_variants.sql first.")
+        return
+    made = 0
+    for title, (attribute, label, extras) in DEMO_VARIANTS.items():
+        res = sb.table("shop_products").select("*").eq("title", title).execute().data or []
+        base = next((r for r in res if not r.get("variant_label")), None) if res else None
+        if not base or base.get("variant_group"):
+            continue
+        group = sb.table("shop_variant_groups").insert({"attribute": attribute}).execute().data[0]["id"]
+        sb.table("shop_products").update({"variant_group": group, "variant_label": label}).eq("id", base["id"]).execute()
+        for x_label, price, unit, in_stock in extras:
+            sb.table("shop_products").insert({
+                k: base.get(k) for k in ("category_id", "title", "description", "photos", "tags", "taste", "is_published")
+            } | {"variant_group": group, "variant_label": x_label, "price": price, "unit": unit, "in_stock": in_stock}).execute()
+        made += 1
+    print(f"Created {made} demo variant group(s).")
+
+
 def remove_demo(sb) -> None:
     orders = sb.table("shop_orders").delete().like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
     titles = [p[1] for p in PRODUCTS]
     products = sb.table("shop_products").delete().in_("title", titles).execute().data or []
+    groups = {p.get("variant_group") for p in products if p.get("variant_group")}
+    if groups:
+        sb.table("shop_variant_groups").delete().in_("id", list(groups)).execute()
     # Demo photos were uploaded as shop-images/products/demo-<uuid>.jpg
     files = []
     try:
@@ -192,6 +225,7 @@ def main(dry_run: bool) -> None:
     seed_orders(sb, dry_run)
     if not dry_run:
         seed_tastes(sb)
+        seed_variants(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 

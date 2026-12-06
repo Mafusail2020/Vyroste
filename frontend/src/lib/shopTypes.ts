@@ -67,9 +67,25 @@ export interface ShopProduct {
   is_published: boolean
   /** Empty object when the admin set no taste. */
   taste: Taste
+  /** Variant group (migration 022) — products in one group show as one catalog tile. */
+  variant_group: string | null
+  /** e.g. «1 л»; empty when not a variant. */
+  variant_label: string
   views: number
   created_at: string
   updated_at: string
+}
+
+/** Catalog tile: a product, or the representative of a variant group. */
+export interface ShopTile extends ShopProduct {
+  price_min: number
+  price_max: number
+  variant_count: number
+}
+
+/** «Мед липовий (1 л)» — title with the variant, for cart/order lines and headings. */
+export function displayTitle(p: Pick<ShopProduct, 'title'> & { variant_label?: string }): string {
+  return p.variant_label ? `${p.title} (${p.variant_label})` : p.title
 }
 
 export interface ShopOrderItem {

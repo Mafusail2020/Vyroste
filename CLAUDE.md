@@ -244,6 +244,13 @@ For every new feature or slice:
   - Migration `021_shop_taste.sql`: optional `taste` JSONB on shop_products
     (sweet/salty/sour/spicy/bitter, each 1..5). Admin sets it in the product form; the product
     page shows a «Смак» section (emoji scales) only for the tastes that are set.
+  - Migration `022_shop_variants.sql`: Rozetka-style variants = linked products.
+    `shop_variant_groups` (attribute, e.g. «Обʼєм») + `shop_products.variant_group/variant_label`.
+    Each variant is a normal product (own price/stock/photos), so cart/orders are unchanged
+    (line titles become «Назва (1 л)»). Catalog collapses a group into one tile (cheapest
+    in-stock variant, «від X ₴»; filters match single variants; collapse/sort/paging in Python).
+    Product page: variant buttons linking to sibling pages. Admin: group/attribute/label
+    fields + «Створити варіант» (hidden copy in the same group).
   - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
     `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;

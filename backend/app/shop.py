@@ -18,7 +18,9 @@ from app.shop_common import (
     DELIVERY_METHODS,
     PRODUCT_FIELDS,
     attach_items,
+    display_title,
     norm_product,
+    tile_key,
     send_async,
     send_new_order_emails,
 )
@@ -28,12 +30,6 @@ router = APIRouter(prefix="/shop", tags=["shop"])
 
 SHOP_REF_PREFIX = "shop_"
 _PER_PAGE_MAX = 60
-_SORTS = {
-    "new":       ("created_at", True),
-    "cheap":     ("price", False),
-    "expensive": ("price", True),
-    "popular":   ("views", True),
-}
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -42,28 +38,71 @@ def _clean_q(q: str) -> str:
     return re.sub(r"[%,()*\\]", " ", q).strip()
 
 
+_SCAN_MAX = 2000   # small home shop: filter/collapse/sort in Python is fine
+
+
 def _published_products(sb) -> list[dict]:
     return (
-        sb.table("shop_products")
-        .select("category_id,tags,price")
-        .eq("is_published", True)
-        .execute()
-        .data
+        sb.table("shop_products").select(PRODUCT_FIELDS)
+        .eq("is_published", True).limit(_SCAN_MAX).execute().data
         or []
     )
+
+
+def _collapse(rows: list[dict]) -> list[dict]:
+    """One tile per variant group (or per standalone product).
+    Tile = the cheapest in-stock variant, plus price range / stock / views over the group."""
+    groups: dict[str, list[dict]] = {}
+    for p in rows:
+        groups.setdefault(tile_key(p), []).append(p)
+    tiles = []
+    for vs in groups.values():
+        rep = min(vs, key=lambda v: (not v["in_stock"], v["price"]))
+        prices = [v["price"] for v in vs]
+        tiles.append({
+            **rep,
+            "price_min": min(prices),
+            "price_max": max(prices),
+            "variant_count": len(vs),
+            "in_stock": any(v["in_stock"] for v in vs),
+            "views": sum(v.get("views") or 0 for v in vs),
+            "created_at": max(v["created_at"] for v in vs),
+        })
+    return tiles
+
+
+def _sort_tiles(tiles: list[dict], sort: str) -> list[dict]:
+    keyed = {
+        "cheap":     (lambda t: t["price_min"], False),
+        "expensive": (lambda t: t["price_max"], True),
+        "popular":   (lambda t: t["views"], True),
+        "new":       (lambda t: t["created_at"], True),
+    }
+    key, desc = keyed.get(sort, keyed["new"])
+    tiles = sorted(tiles, key=lambda t: t["id"])
+    tiles.sort(key=key, reverse=desc)
+    tiles.sort(key=lambda t: not t["in_stock"])   # stable: out-of-stock sink to the bottom
+    return tiles
+
+
+def _tile_counts(rows: list[dict], field) -> dict:
+    """Count distinct tiles per value of `field(row)` (list of values)."""
+    seen: dict[str, set] = {}
+    for p in rows:
+        for v in field(p):
+            seen.setdefault(v, set()).add(tile_key(p))
+    return {v: len(keys) for v, keys in seen.items()}
 
 
 # ── Catalog ──────────────────────────────────────────────────────────────────
 
 @router.get("/categories")
 async def list_categories():
-    """All categories with `product_count` of published products."""
+    """All categories with `product_count` = catalog tiles (variant groups count once)."""
     sb = get_supabase()
     cats = sb.table("shop_categories").select("*").order("sort_order").execute().data or []
-    counts: dict[str, int] = {}
-    for p in _published_products(sb):
-        if p.get("category_id"):
-            counts[p["category_id"]] = counts.get(p["category_id"], 0) + 1
+    rows = [norm_product(p) for p in _published_products(sb)]
+    counts = _tile_counts(rows, lambda p: [p["category_id"]] if p.get("category_id") else [])
     for c in cats:
         c["product_count"] = counts.get(c["id"], 0)
     return cats
@@ -72,12 +111,9 @@ async def list_categories():
 @router.get("/facets")
 async def facets():
     """Data for the filter sidebar: tag counts + overall price range."""
-    rows = _published_products(get_supabase())
-    tags: dict[str, int] = {}
-    for p in rows:
-        for t in p.get("tags") or []:
-            tags[t] = tags.get(t, 0) + 1
-    prices = [float(p["price"]) for p in rows if p.get("price") is not None]
+    rows = [norm_product(p) for p in _published_products(get_supabase())]
+    tags = _tile_counts(rows, lambda p: p["tags"])
+    prices = [p["price"] for p in rows]
     return {
         "tags": [{"tag": t, "count": n} for t, n in sorted(tags.items(), key=lambda kv: (-kv[1], kv[0]))],
         "price_min": min(prices) if prices else 0,
@@ -96,14 +132,18 @@ async def list_products(
     sort: str = "new",
     page: int = Query(1, ge=1),
     per_page: int = Query(24, ge=1, le=_PER_PAGE_MAX),
-    ids: str = "",                      # comma-separated ids (cart revalidation)
+    ids: str = "",                      # comma-separated ids (cart revalidation) — no collapsing
 ):
+    """Catalog tiles: variant groups collapse into one tile (filters match single
+    variants; the tile's price range covers the matching variants)."""
     sb = get_supabase()
-    query = sb.table("shop_products").select(PRODUCT_FIELDS, count="exact").eq("is_published", True)
+    query = sb.table("shop_products").select(PRODUCT_FIELDS).eq("is_published", True)
 
     if ids:
         id_list = [i for i in ids.split(",") if i.strip()][:_PER_PAGE_MAX]
-        query = query.in_("id", id_list)
+        rows = [norm_product(p) for p in query.in_("id", id_list).execute().data or []]
+        return {"items": rows, "total": len(rows), "page": 1, "per_page": len(rows)}
+
     if q and (clean := _clean_q(q)):
         query = query.ilike("title", f"%{clean}%")
     if category:
@@ -120,14 +160,12 @@ async def list_products(
     if in_stock:
         query = query.eq("in_stock", True)
 
-    col, desc = _SORTS.get(sort, _SORTS["new"])
-    # Out-of-stock goods sink to the bottom regardless of sort.
-    query = query.order("in_stock", desc=True).order(col, desc=desc).order("id")
+    rows = [norm_product(p) for p in query.limit(_SCAN_MAX).execute().data or []]
+    tiles = _sort_tiles(_collapse(rows), sort)
     start = (page - 1) * per_page
-    res = query.range(start, start + per_page - 1).execute()
     return {
-        "items": [norm_product(p) for p in res.data or []],
-        "total": res.count or 0,
+        "items": tiles[start:start + per_page],
+        "total": len(tiles),
         "page": page,
         "per_page": per_page,
     }
@@ -135,7 +173,8 @@ async def list_products(
 
 @router.get("/products/{product_id}")
 async def get_product(product_id: str):
-    """One published product + `category` + up to 4 `related` from its category."""
+    """One published product + `category` + its group's `variants` (+ `variant_attribute`)
+    + up to 4 `related` tiles from its category (other groups only)."""
     sb = get_supabase()
     try:
         res = (
@@ -153,20 +192,39 @@ async def get_product(product_id: str):
     except Exception:
         pass   # view counter is best-effort
 
+    product = norm_product(product)
+    group = product["variant_group"]
+
+    variants: list[dict] = []
+    attribute = ""
+    if group:
+        sibs = (
+            sb.table("shop_products").select(PRODUCT_FIELDS)
+            .eq("is_published", True).eq("variant_group", group).execute().data or []
+        )
+        sibs = sorted((norm_product(v) for v in sibs), key=lambda v: (v["price"], v["variant_label"]))
+        variants = [{"id": v["id"], "variant_label": v["variant_label"] or v["title"],
+                     "price": v["price"], "in_stock": v["in_stock"]} for v in sibs]
+        g = sb.table("shop_variant_groups").select("attribute").eq("id", group).maybe_single().execute()
+        attribute = (g.data or {}).get("attribute", "") if g else ""
+
     category = None
     related: list[dict] = []
     if product.get("category_id"):
         c = sb.table("shop_categories").select("*").eq("id", product["category_id"]).maybe_single().execute()
         category = c.data if c else None
-        related = (
+        rows = (
             sb.table("shop_products").select(PRODUCT_FIELDS)
             .eq("is_published", True).eq("category_id", product["category_id"])
-            .neq("id", product_id).order("in_stock", desc=True).order("views", desc=True)
-            .limit(4).execute().data or []
+            .limit(_SCAN_MAX).execute().data or []
         )
-    product = norm_product(product)
+        rows = [norm_product(p) for p in rows if tile_key(norm_product(p)) != tile_key(product)]
+        related = _sort_tiles(_collapse(rows), "popular")[:4]
+
     product["category"] = category
-    product["related"] = [norm_product(p) for p in related]
+    product["variants"] = variants if len(variants) > 1 else []
+    product["variant_attribute"] = attribute
+    product["related"] = related
     return product
 
 
@@ -256,19 +314,19 @@ async def checkout(body: CheckoutBody, current_user: dict | None = Depends(get_c
     for line in body.items:
         qty[line.product_id] = min(99, qty.get(line.product_id, 0) + line.quantity)
     rows = (
-        sb.table("shop_products").select("id,title,unit,price,in_stock,is_published")
+        sb.table("shop_products").select(PRODUCT_FIELDS)
         .in_("id", list(qty)).execute().data or []
     )
     by_id = {r["id"]: r for r in rows}
     missing = [pid for pid in qty if pid not in by_id or not by_id[pid]["is_published"]]
     if missing:
         raise HTTPException(status.HTTP_409_CONFLICT, "Деякі товари більше не продаються — оновіть кошик")
-    sold_out = [by_id[pid]["title"] for pid in qty if not by_id[pid]["in_stock"]]
+    sold_out = [display_title(by_id[pid]) for pid in qty if not by_id[pid]["in_stock"]]
     if sold_out:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Немає в наявності: {', '.join(sold_out)}")
 
     lines = [
-        {"product_id": pid, "title": by_id[pid]["title"], "unit": by_id[pid]["unit"],
+        {"product_id": pid, "title": display_title(by_id[pid]), "unit": by_id[pid]["unit"],
          "price": round(float(by_id[pid]["price"]), 2), "quantity": n}
         for pid, n in qty.items()
     ]

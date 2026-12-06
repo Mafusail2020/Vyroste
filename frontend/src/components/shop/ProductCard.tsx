@@ -8,16 +8,24 @@ import { Bell, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { useCart } from '../../contexts/CartContext'
 import { CART_PATH } from './ShopCartButton'
-import { formatUAH, type ShopProduct } from '../../lib/shopTypes'
+import { formatUAH, type ShopProduct, type ShopTile } from '../../lib/shopTypes'
 
 interface Props {
-  product: ShopProduct
+  /** A product, or a variant-group tile (price range + variant count). */
+  product: ShopProduct | ShopTile
   /** Category emoji shown when the product has no photo. */
   emoji?: string
   compact?: boolean
 }
 
 const SLIDE_MS = 2000
+
+function variantsWord(n: number): string {
+  const m10 = n % 10, m100 = n % 100
+  if (m10 === 1 && m100 !== 11) return 'варіант'
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'варіанти'
+  return 'варіантів'
+}
 
 export default function ProductCard({ product, emoji = '🫙', compact = false }: Props) {
   const cart = useCart()
@@ -34,6 +42,10 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
     return () => clearInterval(t)
   }, [hovered, photos.length])
   const isNew = product.in_stock && product.tags.includes('новинка')
+  const tile = 'variant_count' in product ? product : null
+  const variants = tile?.variant_count ?? 1
+  const priceFrom = tile?.price_min ?? product.price
+  const priceTo = tile?.price_max ?? product.price
 
   function addToCart() {
     cart.add(product)
@@ -84,15 +96,23 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
       <div className="mt-auto pt-3 flex items-end justify-between gap-2">
         <p className="leading-none">
           <span className={`font-bold ${compact ? 'text-xl' : 'text-2xl'} ${product.in_stock ? 'text-shop-text' : 'text-shop-muted'}`}>
-            {formatUAH(product.price)}
+            {priceFrom < priceTo && <span className="text-base font-normal">від </span>}
+            {formatUAH(priceFrom)}
           </span>
-          <span className="block mt-1 text-xs text-shop-muted">за {product.unit}</span>
+          <span className="block mt-1 text-xs text-shop-muted">
+            {variants > 1 ? `${variants} ${variantsWord(variants)}` : `за ${product.unit}`}
+          </span>
         </p>
 
         {!product.in_stock ? (
           <Link to={href} aria-label={`Повідомити про наявність «${product.title}»`} title="Повідомити, коли з’явиться"
             className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border-2 border-shop-line text-shop-muted hover:border-shop-green hover:text-shop-green transition-colors">
             <Bell className="w-6 h-6" />
+          </Link>
+        ) : variants > 1 ? (
+          <Link to={href} aria-label={`Обрати варіант «${product.title}»`} title="Обрати варіант"
+            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all">
+            <ShoppingCart className="w-6 h-6" />
           </Link>
         ) : inCart ? (
           <Link to={CART_PATH} aria-label={`«${product.title}» вже в кошику — перейти до кошика`} title="Вже в кошику"

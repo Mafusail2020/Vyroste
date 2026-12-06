@@ -5,6 +5,12 @@
 import api from './api'
 import type { OrderStatus, ShopCategory, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
 
+export interface VariantGroup {
+  id: string
+  attribute: string
+  products: { id: string; title: string; variant_label: string }[]
+}
+
 const BASE = '/api/shop/admin'
 
 /** Drop empty / undefined params so the query string stays clean (axios URL-encodes the rest). */
@@ -42,6 +48,8 @@ export interface ProductInput {
   in_stock: boolean
   is_published: boolean
   taste: Taste
+  variant_group: string | null
+  variant_label: string
 }
 
 export type ProductPatch = Partial<ProductInput>
@@ -82,6 +90,27 @@ export async function uploadProductPhoto(file: File): Promise<string> {
 }
 
 /* ── Orders ─────────────────────────────────────────────────────────────── */
+
+export async function listVariantGroups(): Promise<VariantGroup[]> {
+  try {
+    return (await api.get<VariantGroup[]>('/api/shop/admin/variant-groups')).data
+  } catch {
+    return []   // before migration 022
+  }
+}
+
+export async function createVariantGroup(attribute: string): Promise<{ id: string; attribute: string }> {
+  return (await api.post('/api/shop/admin/variant-groups', { attribute })).data
+}
+
+export async function renameVariantGroup(id: string, attribute: string): Promise<void> {
+  await api.patch(`/api/shop/admin/variant-groups/${encodeURIComponent(id)}`, { attribute })
+}
+
+/** «Створити варіант»: hidden copy of the product in the same group (group created if needed). */
+export async function createVariantCopy(productId: string, attribute = 'Варіант'): Promise<ShopProduct> {
+  return (await api.post<ShopProduct>(`/api/shop/admin/products/${encodeURIComponent(productId)}/variant`, { attribute })).data
+}
 
 export interface OrderListParams {
   status?: OrderStatus

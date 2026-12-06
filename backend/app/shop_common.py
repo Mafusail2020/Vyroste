@@ -43,7 +43,20 @@ def norm_product(p: dict) -> dict:
     p["photos"] = p.get("photos") or []
     p["tags"] = p.get("tags") or []
     p["taste"] = {k: v for k, v in (p.get("taste") or {}).items() if k in TASTES}
+    p["variant_group"] = p.get("variant_group")
+    p["variant_label"] = p.get("variant_label") or ""
     return p
+
+
+def display_title(p: dict) -> str:
+    """Title with the variant appended, e.g. «Мед липовий (1 л)» — for cart/order lines."""
+    label = (p.get("variant_label") or "").strip()
+    return f"{p['title']} ({label})" if label else p["title"]
+
+
+def tile_key(p: dict) -> str:
+    """Products sharing a variant group collapse into one catalog tile."""
+    return p.get("variant_group") or p["id"]
 
 
 def fetch_order(sb, order_id: str) -> dict | None:

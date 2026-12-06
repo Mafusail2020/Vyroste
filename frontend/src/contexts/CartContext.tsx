@@ -2,7 +2,7 @@
  * guests. Each line stores a display snapshot; CartPage revalidates prices and
  * stock against the server before checkout (the server re-prices anyway). */
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { ShopProduct } from '../lib/shopTypes'
+import { displayTitle, type ShopProduct } from '../lib/shopTypes'
 
 const STORAGE_KEY = 'vyroste.cart.v1'
 export const MAX_QTY = 99
@@ -66,7 +66,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return prev.map(l => l.product_id === p.id ? { ...l, quantity: clamp(l.quantity + quantity) } : l)
       }
       return [...prev, {
-        product_id: p.id, quantity: clamp(quantity), title: p.title,
+        product_id: p.id, quantity: clamp(quantity), title: displayTitle(p),
         price: p.price, unit: p.unit, photo: p.photos[0] ?? null,
       }]
     })
@@ -84,7 +84,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const byId = new Map(fresh.map(p => [p.id, p]))
     setLines(prev => prev.flatMap(l => {
       const p = byId.get(l.product_id)
-      return p ? [{ ...l, title: p.title, price: p.price, unit: p.unit, photo: p.photos[0] ?? null }] : []
+      return p ? [{ ...l, title: displayTitle(p), price: p.price, unit: p.unit, photo: p.photos[0] ?? null }] : []
     }))
   }
 
