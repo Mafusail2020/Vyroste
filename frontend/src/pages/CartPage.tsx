@@ -3,7 +3,7 @@
  * the next order is one click. The cart is cleared only after payment succeeds. */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Lock, ShoppingCart, Trash2 } from 'lucide-react'
+import { ShoppingCart, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import QtyStepper from '../components/shop/QtyStepper'
@@ -252,7 +252,7 @@ export default function CartPage() {
           </dl>
           <button type="submit" disabled={paying}
             className="mt-6 w-full h-14 flex items-center justify-center gap-2 rounded-lg bg-shop-green text-xl font-bold text-white hover:bg-shop-green-dark disabled:opacity-60 transition-colors">
-            <Lock className="w-5 h-5" /> {paying ? 'Переходимо до оплати…' : 'Оплатити карткою'}
+            {paying ? 'Переходимо до оплати…' : 'Оплатити карткою'}
           </button>
           <p className="mt-3 text-center text-sm text-shop-muted">Безпечна оплата через WayForPay</p>
           <Link to="/shop" className="mt-4 block text-center text-base text-shop-green hover:underline">
