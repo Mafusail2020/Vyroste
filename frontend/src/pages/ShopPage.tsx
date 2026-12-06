@@ -183,22 +183,23 @@ export default function ShopPage() {
       <div className="px-4 md:px-8">
         {/* Search (button inline on the right) + cart */}
         <div className="pt-6 flex gap-3">
+          {/* Input and button share one border: the button is the field's right end. */}
           <form
             onSubmit={e => { e.preventDefault(); update({ q: search.trim() || undefined }) }}
-            className="relative flex-1"
+            className="flex-1 flex h-12 rounded-lg border border-shop-line bg-white overflow-hidden focus-within:border-shop-green transition-colors"
             role="search"
           >
-            <label>
+            <label className="relative flex-1 min-w-0">
               <span className="sr-only">Пошук товарів</span>
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-shop-muted pointer-events-none" />
               <input
                 type="search" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Я шукаю…"
-                className="w-full h-12 pl-12 pr-32 rounded-lg border border-shop-line bg-white text-base outline-none focus:border-shop-green transition-colors"
+                className="w-full h-full pl-12 pr-4 bg-transparent text-base outline-none"
               />
             </label>
             <button type="submit"
-              className="absolute right-1 top-1 bottom-1 px-6 rounded-md bg-shop-green text-white text-base hover:bg-shop-green-dark transition-colors">
+              className="shrink-0 px-7 bg-shop-green text-white text-base hover:bg-shop-green-dark transition-colors">
               Знайти
             </button>
           </form>
