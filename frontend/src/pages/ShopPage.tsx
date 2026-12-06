@@ -125,14 +125,14 @@ export default function ShopPage() {
   }
 
   /** Patch URL params; empty values are removed. */
-  function update(patch: Record<string, string | undefined>) {
+  function update(patch: Record<string, string | undefined>, closeDrawer = true) {
     const next = new URLSearchParams(sp)
     for (const [k, v] of Object.entries(patch)) {
       if (v == null || v === '') next.delete(k)
       else next.set(k, v)
     }
     setSp(next)
-    setDrawerOpen(false)
+    if (closeDrawer) setDrawerOpen(false)
   }
 
   function toggleTag(tag: string) {
@@ -163,7 +163,7 @@ export default function ShopPage() {
       facets={facets}
       query={query}
       onCategory={slug => update({ cat: slug })}
-      onPrice={(min, max) => update({ min, max })}
+      onPrice={(min, max) => update({ min, max }, false)}   // auto-applies while typing: keep drawer open
       onToggleTag={toggleTag}
       onInStock={v => update({ stock: v ? '1' : undefined })}
     />
@@ -382,9 +382,8 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
         )}
       </div>
 
-      {/* Keyed by the URL values so the inputs reset on chip removal / Back. */}
       <FilterSection title="Ціна">
-        <PriceFilter key={`${query.price_min ?? ''}-${query.price_max ?? ''}`}
+        <PriceFilter
           facets={facets} initialMin={query.price_min} initialMax={query.price_max} onApply={onPrice} />
       </FilterSection>
 
@@ -419,26 +418,49 @@ function FilterSection({ title, children }: { title: string; children: React.Rea
   )
 }
 
+/** Applies automatically ~0.7s after typing stops (Enter applies at once).
+ *  Not remounted on URL change, so focus survives; local values re-sync only
+ *  when the URL changes from elsewhere (chip removed, «Очистити», Back). */
 function PriceFilter({ facets, initialMin, initialMax, onApply }: {
   facets: ShopFacets | null
   initialMin?: number
   initialMax?: number
   onApply: (min: string | undefined, max: string | undefined) => void
 }) {
-  const [min, setMin] = useState(initialMin?.toString() ?? '')
-  const [max, setMax] = useState(initialMax?.toString() ?? '')
+  const urlMin = initialMin?.toString() ?? ''
+  const urlMax = initialMax?.toString() ?? ''
+  const [min, setMin] = useState(urlMin)
+  const [max, setMax] = useState(urlMax)
+  const [seen, setSeen] = useState(`${urlMin}|${urlMax}`)
+  if (`${urlMin}|${urlMax}` !== seen) {
+    setSeen(`${urlMin}|${urlMax}`)
+    if (urlMin !== min.trim()) setMin(urlMin)
+    if (urlMax !== max.trim()) setMax(urlMax)
+  }
+
+  const m = min.trim()
+  const x = max.trim()
+  const dirty = m !== urlMin || x !== urlMax
+
+  useEffect(() => {
+    if (!dirty) return
+    const t = setTimeout(() => onApply(m || undefined, x || undefined), 700)
+    return () => clearTimeout(t)
+  }, [dirty, m, x, onApply])
+
+  function applyNow(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' && dirty) onApply(m || undefined, x || undefined)
+  }
+
   const input = 'w-full min-w-0 h-10 rounded-lg border border-shop-line px-3 text-base outline-none focus:border-shop-green'
   return (
-    <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); onApply(min.trim() || undefined, max.trim() || undefined) }}>
-      <input type="number" inputMode="decimal" min={0} value={min} onChange={e => setMin(e.target.value)}
+    <div className="flex items-center gap-2">
+      <input type="number" inputMode="decimal" min={0} value={min} onChange={e => setMin(e.target.value)} onKeyDown={applyNow}
         placeholder={facets ? String(Math.floor(facets.price_min)) : 'від'} aria-label="Ціна від" className={input} />
       <span className="text-shop-muted">–</span>
-      <input type="number" inputMode="decimal" min={0} value={max} onChange={e => setMax(e.target.value)}
+      <input type="number" inputMode="decimal" min={0} value={max} onChange={e => setMax(e.target.value)} onKeyDown={applyNow}
         placeholder={facets ? String(Math.ceil(facets.price_max)) : 'до'} aria-label="Ціна до" className={input} />
-      <button type="submit" className="shrink-0 h-10 px-4 rounded-lg bg-shop-green text-white text-base hover:bg-shop-green-dark">
-        Ок
-      </button>
-    </form>
+    </div>
   )
 }
 
