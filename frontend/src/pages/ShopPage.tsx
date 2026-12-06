@@ -245,21 +245,6 @@ export default function ShopPage() {
         </aside>
 
         <section className="flex-1 min-w-0">
-          {/* Selected filters */}
-          {chips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-shop-line">
-              {chips.map(c => (
-                <button key={c.label} onClick={c.clear}
-                  className="flex items-center gap-1.5 rounded-full border border-shop-line pl-3.5 pr-2.5 py-1.5 text-sm hover:border-shop-green">
-                  {c.label} <X className="w-4 h-4 text-shop-muted" aria-label="Прибрати" />
-                </button>
-              ))}
-              <button onClick={resetAll} className="px-2 py-1.5 text-sm text-shop-green hover:underline">
-                Очистити
-              </button>
-            </div>
-          )}
-
           {loading ? (
             <div className={gridClass}>
               {Array.from({ length: 10 }, (_, i) => (
