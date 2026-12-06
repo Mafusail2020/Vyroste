@@ -44,6 +44,12 @@ function loadBuyer(): BuyerForm {
   }
 }
 
+/** Carrier marks (public-domain logos from Wikimedia Commons) in /public/delivery. */
+const DELIVERY_LOGO: Record<DeliveryMethod, string> = {
+  nova_poshta: '/delivery/nova-poshta.png',
+  ukrposhta:   '/delivery/ukrposhta.svg',
+}
+
 const BRANCH_LABEL: Record<DeliveryMethod, { label: string; placeholder: string }> = {
   nova_poshta: { label: 'Номер відділення або поштомату', placeholder: 'Наприклад: Відділення №12' },
   ukrposhta:   { label: 'Поштовий індекс',               placeholder: 'Наприклад: 01001' },
@@ -209,10 +215,11 @@ export default function CartPage() {
               {DELIVERY_METHODS.map(m => (
                 <label key={m}
                   className={`flex items-center gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${
-                    form.delivery_method === m ? 'border-shop-green bg-shop-green/5' : 'border-shop-line hover:border-shop-line'
+                    form.delivery_method === m ? 'border-shop-green bg-shop-green/5' : 'border-shop-line hover:border-shop-muted'
                   }`}>
                   <input type="radio" name="delivery" value={m} checked={form.delivery_method === m}
                     onChange={() => set('delivery_method', m)} className="w-5 h-5 accent-shop-green" />
+                  <img src={DELIVERY_LOGO[m]} alt="" className="w-7 h-7 object-contain" />
                   <span className="text-lg font-bold text-shop-text">{DELIVERY_LABEL[m]}</span>
                 </label>
               ))}
