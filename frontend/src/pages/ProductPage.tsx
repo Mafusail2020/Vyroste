@@ -2,10 +2,11 @@
  * right; «Повідомити, коли з'явиться» when out of stock; related products below. */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Bell, ChevronLeft, ChevronRight, ShoppingCart } from 'lucide-react'
+import { Bell, ShoppingCart } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
+import ProductGallery from '../components/shop/ProductGallery'
 import QtyStepper from '../components/shop/QtyStepper'
 import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
 import { useAuth } from '../contexts/AuthContext'
@@ -24,7 +25,6 @@ function ProductView({ id }: { id: string }) {
   const cart = useCart()
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading')
-  const [photoIdx, setPhotoIdx] = useState(0)
   const [qty, setQty] = useState(1)
 
   useEffect(() => {
@@ -104,41 +104,7 @@ function ProductView({ id }: { id: string }) {
         <h1 className="mt-4 text-2xl md:text-[28px] leading-tight">{p.title}</h1>
 
         <div className="mt-6 grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12">
-          {/* Gallery (Rozetka-style): framed photo with ‹ › arrows and a 1/N counter, thumbnails below */}
-          <div>
-            <div className="relative aspect-square rounded-lg border border-shop-line overflow-hidden">
-              {photos.length ? (
-                <img src={photos[photoIdx]} alt={p.title} className={`w-full h-full object-contain ${p.in_stock ? '' : 'opacity-50'}`} />
-              ) : (
-                <span className={`absolute inset-0 flex items-center justify-center text-[10rem] ${p.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">{emoji}</span>
-              )}
-              {photos.length > 1 && (
-                <>
-                  <button onClick={() => setPhotoIdx((photoIdx - 1 + photos.length) % photos.length)} aria-label="Попереднє фото"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-gray-100/90 flex items-center justify-center text-shop-text hover:bg-gray-200 transition-colors">
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <button onClick={() => setPhotoIdx((photoIdx + 1) % photos.length)} aria-label="Наступне фото"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-gray-100/90 flex items-center justify-center text-shop-text hover:bg-gray-200 transition-colors">
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
-                  <span className="absolute left-3 bottom-3 rounded-full bg-gray-700/85 px-3 py-1 text-sm text-white tabular-nums">
-                    {photoIdx + 1}/{photos.length}
-                  </span>
-                </>
-              )}
-            </div>
-            {photos.length > 1 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto">
-                {photos.map((src, i) => (
-                  <button key={src} onClick={() => setPhotoIdx(i)} aria-label={`Фото ${i + 1}`} aria-current={i === photoIdx ? 'true' : undefined}
-                    className={`shrink-0 w-16 h-16 rounded-lg border-2 p-1 transition-colors ${i === photoIdx ? 'border-shop-green' : 'border-shop-line hover:border-shop-muted'}`}>
-                    <img src={src} alt="" className="w-full h-full object-contain" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductGallery photos={photos} title={p.title} emoji={emoji} dimmed={!p.in_stock} />
 
           {/* Buy box */}
           <div className="space-y-4">
