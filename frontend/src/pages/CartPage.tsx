@@ -22,19 +22,23 @@ interface BuyerForm {
   delivery_method: DeliveryMethod
   city: string
   branch: string
-  address: string
   comment: string
 }
 
 const EMPTY: BuyerForm = {
   buyer_name: '', buyer_phone: '', buyer_email: '', delivery_method: 'nova_poshta',
-  city: '', branch: '', address: '', comment: '',
+  city: '', branch: '', comment: '',
 }
 
 function loadBuyer(): BuyerForm {
   try {
     const saved = JSON.parse(localStorage.getItem(BUYER_KEY) ?? 'null') as Partial<BuyerForm> | null
-    return { ...EMPTY, ...(saved ?? {}), comment: '' }
+    // Copy known fields only (older saves may carry fields we no longer ask for).
+    const out = { ...EMPTY }
+    for (const k of Object.keys(EMPTY) as (keyof BuyerForm)[]) {
+      if (k !== 'comment' && typeof saved?.[k] === 'string') (out as Record<string, string>)[k] = saved[k] as string
+    }
+    return out
   } catch {
     return EMPTY
   }
@@ -51,7 +55,7 @@ function validate(f: BuyerForm): Partial<Record<keyof BuyerForm, string>> {
   if (f.buyer_phone.replace(/\D/g, '').length < 10) e.buyer_phone = 'Вкажіть номер телефону, наприклад 067 123 45 67'
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.buyer_email.trim())) e.buyer_email = 'Вкажіть правильний email'
   if (f.city.trim().length < 2) e.city = 'Вкажіть місто або село'
-  if (f.address.trim().length < 3) e.address = 'Вкажіть адресу доставки'
+  if (!f.branch.trim()) e.branch = f.delivery_method === 'ukrposhta' ? 'Вкажіть поштовий індекс' : 'Вкажіть номер відділення або поштомату'
   return e
 }
 
@@ -218,13 +222,9 @@ export default function CartPage() {
                 <input id="f-city" autoComplete="address-level2" value={form.city}
                   onChange={e => set('city', e.target.value)} className={field('city')} placeholder="Київ" />
               </Field>
-              <Field id="branch" label={BRANCH_LABEL[form.delivery_method].label} hint="необов’язково">
+              <Field id="branch" label={BRANCH_LABEL[form.delivery_method].label} error={errors.branch}>
                 <input id="f-branch" value={form.branch} onChange={e => set('branch', e.target.value)}
                   className={field('branch')} placeholder={BRANCH_LABEL[form.delivery_method].placeholder} />
-              </Field>
-              <Field id="address" label="Адреса доставки (вулиця, будинок, квартира)" error={errors.address} className="sm:col-span-2">
-                <input id="f-address" autoComplete="street-address" value={form.address}
-                  onChange={e => set('address', e.target.value)} className={field('address')} placeholder="вул. Садова, 5, кв. 12" />
               </Field>
               <Field id="comment" label="Коментар до замовлення" hint="необов’язково" className="sm:col-span-2">
                 <textarea id="f-comment" rows={3} value={form.comment} onChange={e => set('comment', e.target.value)}

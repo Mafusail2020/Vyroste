@@ -48,7 +48,6 @@ export interface CheckoutInput {
   delivery_method: DeliveryMethod
   city: string
   branch: string
-  address: string
   comment: string
 }
 

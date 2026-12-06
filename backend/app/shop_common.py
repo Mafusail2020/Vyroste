@@ -131,8 +131,8 @@ def order_summary_html(order: dict) -> str:
     </table>
     <p style="font-size:15px;line-height:1.7;margin-top:20px;">
       <strong>Отримувач:</strong> {escape(order['buyer_name'])}, {escape(order['buyer_phone'])}<br>
-      <strong>Доставка:</strong> {escape(delivery)} — {escape(order['city'])}{branch}<br>
-      <strong>Адреса:</strong> {escape(order['address'])}
+      <strong>Доставка:</strong> {escape(delivery)} — {escape(order['city'])}{branch}
+      {f"<br><strong>Адреса:</strong> {escape(order['address'])}" if order.get('address') else ''}
       {f"<br><strong>Коментар:</strong> {escape(order['comment'])}" if order.get('comment') else ''}
     </p>"""
 

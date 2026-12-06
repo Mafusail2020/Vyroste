@@ -207,11 +207,10 @@ class CheckoutBody(BaseModel):
     buyer_email: str
     delivery_method: str
     city: str = Field(min_length=2, max_length=120)
-    branch: str = Field(default="", max_length=120)
-    address: str = Field(min_length=3, max_length=300)
+    branch: str = Field(min_length=1, max_length=120)   # № відділення / поштомату / індекс
     comment: str = Field(default="", max_length=1000)
 
-    @field_validator("buyer_name", "city", "branch", "address", "comment")
+    @field_validator("buyer_name", "city", "branch", "comment")
     @classmethod
     def _strip(cls, v: str) -> str:
         return v.strip()
@@ -285,7 +284,7 @@ async def checkout(body: CheckoutBody, current_user: dict | None = Depends(get_c
         "delivery_method": body.delivery_method,
         "city":            body.city,
         "branch":          body.branch,
-        "address":         body.address,
+        "address":         "",   # column kept for old orders; checkout asks for the branch only
         "comment":         body.comment,
         "total":           total,
     }).execute().data[0]
