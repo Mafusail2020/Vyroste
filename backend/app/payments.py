@@ -103,8 +103,14 @@ async def payment_webhook(request: Request):
     if settings.wayforpay_merchant_key and body.get("merchantSignature") != _sign(verify_fields):
         return {"status": "reject", "message": "Invalid signature"}
 
-    if body.get("transactionStatus") == "Approved":
-        order_ref = body.get("orderReference", "")
+    approved  = body.get("transactionStatus") == "Approved"
+    order_ref = body.get("orderReference", "")
+
+    # Shop orders (`shop_<order_id>`) must never reach the Premium branch below.
+    if approved and order_ref.startswith("shop_"):
+        from app.shop import handle_shop_payment   # local import: shop imports payments
+        handle_shop_payment(order_ref, body.get("amount"))
+    elif approved:
         user_id   = order_ref.rsplit("_", 1)[0] if "_" in order_ref else None
         if user_id:
             # Monthly plan ≈ 100 UAH → 30 days, otherwise a year.

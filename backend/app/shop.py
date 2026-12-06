@@ -1,5 +1,387 @@
 """Public shop — catalog, cart checkout (WayForPay), buyer orders, stock alerts.
-Admin endpoints live in app/shop_admin.py; shared helpers in app/shop_common.py."""
-from fastapi import APIRouter
+Admin endpoints live in app/shop_admin.py; shared helpers in app/shop_common.py.
+
+Payments: checkout creates an `unpaid` order and returns a WayForPay form whose
+orderReference is `shop_<order_id>`. The shared webhook in app/payments.py hands
+those references to `handle_shop_payment` (never to the Premium logic).
+"""
+import re
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field, field_validator
+
+from app.auth import get_current_user, get_current_user_optional
+from app.deps import get_supabase
+from app.payments import _CURRENCY, _WAYFORPAY_URL, _sign
+from app.shop_common import (
+    DELIVERY_METHODS,
+    PRODUCT_FIELDS,
+    attach_items,
+    norm_product,
+    send_async,
+    send_new_order_emails,
+)
+from core.config import settings
 
 router = APIRouter(prefix="/shop", tags=["shop"])
+
+SHOP_REF_PREFIX = "shop_"
+_PER_PAGE_MAX = 60
+_SORTS = {
+    "new":       ("created_at", True),
+    "cheap":     ("price", False),
+    "expensive": ("price", True),
+    "popular":   ("views", True),
+}
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _clean_q(q: str) -> str:
+    """Strip PostgREST filter metacharacters from free-text search."""
+    return re.sub(r"[%,()*\\]", " ", q).strip()
+
+
+def _published_products(sb) -> list[dict]:
+    return (
+        sb.table("shop_products")
+        .select("category_id,tags,price")
+        .eq("is_published", True)
+        .execute()
+        .data
+        or []
+    )
+
+
+# ── Catalog ──────────────────────────────────────────────────────────────────
+
+@router.get("/categories")
+async def list_categories():
+    """All categories with `product_count` of published products."""
+    sb = get_supabase()
+    cats = sb.table("shop_categories").select("*").order("sort_order").execute().data or []
+    counts: dict[str, int] = {}
+    for p in _published_products(sb):
+        if p.get("category_id"):
+            counts[p["category_id"]] = counts.get(p["category_id"], 0) + 1
+    for c in cats:
+        c["product_count"] = counts.get(c["id"], 0)
+    return cats
+
+
+@router.get("/facets")
+async def facets():
+    """Data for the filter sidebar: tag counts + overall price range."""
+    rows = _published_products(get_supabase())
+    tags: dict[str, int] = {}
+    for p in rows:
+        for t in p.get("tags") or []:
+            tags[t] = tags.get(t, 0) + 1
+    prices = [float(p["price"]) for p in rows if p.get("price") is not None]
+    return {
+        "tags": [{"tag": t, "count": n} for t, n in sorted(tags.items(), key=lambda kv: (-kv[1], kv[0]))],
+        "price_min": min(prices) if prices else 0,
+        "price_max": max(prices) if prices else 0,
+    }
+
+
+@router.get("/products")
+async def list_products(
+    q: str = "",
+    category: str = "",                 # category slug
+    price_min: float | None = None,
+    price_max: float | None = None,
+    tags: str = "",                     # comma-separated; product must have ALL
+    in_stock: bool = False,
+    sort: str = "new",
+    page: int = Query(1, ge=1),
+    per_page: int = Query(24, ge=1, le=_PER_PAGE_MAX),
+    ids: str = "",                      # comma-separated ids (cart revalidation)
+):
+    sb = get_supabase()
+    query = sb.table("shop_products").select(PRODUCT_FIELDS, count="exact").eq("is_published", True)
+
+    if ids:
+        id_list = [i for i in ids.split(",") if i.strip()][:_PER_PAGE_MAX]
+        query = query.in_("id", id_list)
+    if q and (clean := _clean_q(q)):
+        query = query.ilike("title", f"%{clean}%")
+    if category:
+        cat = sb.table("shop_categories").select("id").eq("slug", category).maybe_single().execute()
+        if not cat or not cat.data:
+            return {"items": [], "total": 0, "page": page, "per_page": per_page}
+        query = query.eq("category_id", cat.data["id"])
+    if price_min is not None:
+        query = query.gte("price", price_min)
+    if price_max is not None:
+        query = query.lte("price", price_max)
+    if tag_list := [t.strip() for t in tags.split(",") if t.strip()]:
+        query = query.contains("tags", tag_list)
+    if in_stock:
+        query = query.eq("in_stock", True)
+
+    col, desc = _SORTS.get(sort, _SORTS["new"])
+    # Out-of-stock goods sink to the bottom regardless of sort.
+    query = query.order("in_stock", desc=True).order(col, desc=desc).order("id")
+    start = (page - 1) * per_page
+    res = query.range(start, start + per_page - 1).execute()
+    return {
+        "items": [norm_product(p) for p in res.data or []],
+        "total": res.count or 0,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+@router.get("/products/{product_id}")
+async def get_product(product_id: str):
+    """One published product + `category` + up to 4 `related` from its category."""
+    sb = get_supabase()
+    try:
+        res = (
+            sb.table("shop_products").select(PRODUCT_FIELDS)
+            .eq("id", product_id).eq("is_published", True).maybe_single().execute()
+        )
+    except Exception:
+        res = None   # malformed uuid → treat as not found
+    product = res.data if res else None
+    if not product:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Товар не знайдено")
+
+    try:
+        sb.table("shop_products").update({"views": (product.get("views") or 0) + 1}).eq("id", product_id).execute()
+    except Exception:
+        pass   # view counter is best-effort
+
+    category = None
+    related: list[dict] = []
+    if product.get("category_id"):
+        c = sb.table("shop_categories").select("*").eq("id", product["category_id"]).maybe_single().execute()
+        category = c.data if c else None
+        related = (
+            sb.table("shop_products").select(PRODUCT_FIELDS)
+            .eq("is_published", True).eq("category_id", product["category_id"])
+            .neq("id", product_id).order("in_stock", desc=True).order("views", desc=True)
+            .limit(4).execute().data or []
+        )
+    product = norm_product(product)
+    product["category"] = category
+    product["related"] = [norm_product(p) for p in related]
+    return product
+
+
+class NotifyBody(BaseModel):
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("Невірний email")
+        return v
+
+
+@router.post("/products/{product_id}/notify", status_code=status.HTTP_204_NO_CONTENT)
+async def subscribe_back_in_stock(product_id: str, body: NotifyBody):
+    sb = get_supabase()
+    res = sb.table("shop_products").select("id").eq("id", product_id).eq("is_published", True).maybe_single().execute()
+    if not res or not res.data:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Товар не знайдено")
+    sb.table("shop_stock_alerts").upsert(
+        {"product_id": product_id, "email": body.email}, on_conflict="product_id,email"
+    ).execute()
+
+
+# ── Checkout ─────────────────────────────────────────────────────────────────
+
+class CartLine(BaseModel):
+    product_id: str
+    quantity: int = Field(ge=1, le=99)
+
+
+class CheckoutBody(BaseModel):
+    items: list[CartLine] = Field(min_length=1, max_length=50)
+    buyer_name: str = Field(min_length=2, max_length=120)
+    buyer_phone: str
+    buyer_email: str
+    delivery_method: str
+    city: str = Field(min_length=2, max_length=120)
+    branch: str = Field(default="", max_length=120)
+    address: str = Field(min_length=3, max_length=300)
+    comment: str = Field(default="", max_length=1000)
+
+    @field_validator("buyer_name", "city", "branch", "address", "comment")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("buyer_phone")
+    @classmethod
+    def _phone(cls, v: str) -> str:
+        v = v.strip()
+        if len(re.sub(r"\D", "", v)) < 10:
+            raise ValueError("Невірний номер телефону")
+        return v
+
+    @field_validator("buyer_email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("Невірний email")
+        return v
+
+    @field_validator("delivery_method")
+    @classmethod
+    def _delivery(cls, v: str) -> str:
+        if v not in DELIVERY_METHODS:
+            raise ValueError("Невідомий спосіб доставки")
+        return v
+
+
+def _money(v: float) -> str:
+    """Canonical amount string — identical in the form fields and the signature."""
+    return f"{v:.2f}"
+
+
+@router.post("/checkout")
+async def checkout(body: CheckoutBody, current_user: dict | None = Depends(get_current_user_optional)):
+    if not settings.wayforpay_merchant_account or not settings.wayforpay_merchant_key:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Оплата тимчасово недоступна")
+
+    sb = get_supabase()
+
+    # Merge duplicate lines, then price everything server-side.
+    qty: dict[str, int] = {}
+    for line in body.items:
+        qty[line.product_id] = min(99, qty.get(line.product_id, 0) + line.quantity)
+    rows = (
+        sb.table("shop_products").select("id,title,unit,price,in_stock,is_published")
+        .in_("id", list(qty)).execute().data or []
+    )
+    by_id = {r["id"]: r for r in rows}
+    missing = [pid for pid in qty if pid not in by_id or not by_id[pid]["is_published"]]
+    if missing:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Деякі товари більше не продаються — оновіть кошик")
+    sold_out = [by_id[pid]["title"] for pid in qty if not by_id[pid]["in_stock"]]
+    if sold_out:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Немає в наявності: {', '.join(sold_out)}")
+
+    lines = [
+        {"product_id": pid, "title": by_id[pid]["title"], "unit": by_id[pid]["unit"],
+         "price": round(float(by_id[pid]["price"]), 2), "quantity": n}
+        for pid, n in qty.items()
+    ]
+    total = round(sum(l["price"] * l["quantity"] for l in lines), 2)
+    if total <= 0:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Сума замовлення має бути більшою за 0")
+
+    order = sb.table("shop_orders").insert({
+        "user_id":         current_user["id"] if current_user else None,
+        "buyer_name":      body.buyer_name,
+        "buyer_phone":     body.buyer_phone,
+        "buyer_email":     body.buyer_email,
+        "delivery_method": body.delivery_method,
+        "city":            body.city,
+        "branch":          body.branch,
+        "address":         body.address,
+        "comment":         body.comment,
+        "total":           total,
+    }).execute().data[0]
+    sb.table("shop_order_items").insert([{**l, "order_id": order["id"]} for l in lines]).execute()
+
+    order_ref = f"{SHOP_REF_PREFIX}{order['id']}"
+    order_date = int(datetime.now(timezone.utc).timestamp())
+    names = [l["title"] for l in lines]
+    counts = [str(l["quantity"]) for l in lines]
+    prices = [_money(l["price"]) for l in lines]
+    amount = _money(total)
+
+    signature = _sign([
+        settings.wayforpay_merchant_account,
+        settings.wayforpay_merchant_domain,
+        order_ref,
+        order_date,
+        amount,
+        _CURRENCY,
+        *names,
+        *counts,
+        *prices,
+    ])
+
+    # Ordered [name, value] pairs: WayForPay needs repeated productName[] keys.
+    fields: list[list[str]] = [
+        ["merchantAccount", settings.wayforpay_merchant_account],
+        ["merchantDomainName", settings.wayforpay_merchant_domain],
+        ["merchantTransactionSecureType", "AUTO"],
+        ["language", "UA"],
+        ["returnUrl", f"{settings.frontend_origin}/shop/order/success?order={order['id']}"],
+        ["serviceUrl", f"{settings.backend_origin}/api/payments/webhook"],
+        ["orderReference", order_ref],
+        ["orderDate", str(order_date)],
+        ["amount", amount],
+        ["currency", _CURRENCY],
+        *[["productName[]", n] for n in names],
+        *[["productCount[]", c] for c in counts],
+        *[["productPrice[]", p] for p in prices],
+        ["clientFirstName", body.buyer_name],
+        ["clientEmail", body.buyer_email],
+        ["clientPhone", body.buyer_phone],
+        ["merchantSignature", signature],
+    ]
+    return {"form_url": _WAYFORPAY_URL, "fields": fields, "order_id": order["id"], "number": order["number"]}
+
+
+def handle_shop_payment(order_ref: str, amount) -> None:
+    """Called by the WayForPay webhook for an Approved `shop_` payment.
+    Idempotent: only the first approval flips the order to paid + sends emails."""
+    order_id = order_ref[len(SHOP_REF_PREFIX):]
+    sb = get_supabase()
+    res = sb.table("shop_orders").select("id,total,payment_status").eq("id", order_id).maybe_single().execute()
+    order = res.data if res else None
+    if not order or order["payment_status"] == "paid":
+        return
+    try:
+        paid = float(amount or 0)
+    except (TypeError, ValueError):
+        paid = 0
+    if paid + 0.01 < float(order["total"]):
+        return   # underpaid — leave unpaid for manual review
+    now = datetime.now(timezone.utc).isoformat()
+    sb.table("shop_orders").update(
+        {"payment_status": "paid", "paid_at": now, "updated_at": now}
+    ).eq("id", order_id).eq("payment_status", "unpaid").execute()
+    send_async(send_new_order_emails, order_id)
+
+
+# ── Buyer orders ─────────────────────────────────────────────────────────────
+
+@router.get("/orders/me")
+async def my_orders(current_user: dict = Depends(get_current_user)):
+    """Paid orders of the logged-in buyer, newest first."""
+    sb = get_supabase()
+    rows = (
+        sb.table("shop_orders").select("*")
+        .eq("user_id", current_user["id"]).eq("payment_status", "paid")
+        .order("created_at", desc=True).execute().data or []
+    )
+    return attach_items(sb, rows)
+
+
+@router.get("/orders/{order_id}/status")
+async def order_status(order_id: str):
+    """Minimal, PII-free status for the post-payment success page."""
+    sb = get_supabase()
+    try:
+        res = (
+            sb.table("shop_orders").select("number,payment_status,status,total")
+            .eq("id", order_id).maybe_single().execute()
+        )
+    except Exception:
+        res = None
+    if not res or not res.data:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Замовлення не знайдено")
+    d = res.data
+    d["total"] = float(d["total"])
+    return d
