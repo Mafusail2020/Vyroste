@@ -158,18 +158,20 @@ export default function ShopPage() {
   )
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-6 py-8">
+    <div>
       <Seo
         title={activeCat ? `${activeCat.name} — Магазин` : 'Магазин домашніх смаколиків'}
         description="Домашнє варення, соління, мед, солодощі та овочі від Виросте. Доставка Новою Поштою та Укрпоштою по всій Україні."
         path="/shop"
       />
 
-      <div className="flex gap-8 items-start">
-        {/* Desktop sidebar — one solid panel */}
-        <aside className="hidden lg:block w-72 shrink-0 sticky top-28">{filters}</aside>
+      <div className="flex items-start">
+        {/* Desktop sidebar — glued to the left edge, full height under the 97px header */}
+        <aside className="hidden lg:block w-80 shrink-0 sticky top-[97px] h-[calc(100vh-97px)] overflow-y-auto bg-white border-r border-gray-200 px-6 py-7">
+          {filters}
+        </aside>
 
-        <section className="flex-1 min-w-0">
+        <section className="flex-1 min-w-0 px-4 md:px-8 py-8">
           {/* Search (button inline on the right) + cart */}
           <div className="flex gap-3 mb-5">
             <form
@@ -232,7 +234,7 @@ export default function ShopPage() {
 
           {/* Grid */}
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
               {Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="rounded-2xl bg-white border border-[#E6DCC6] overflow-hidden animate-pulse">
                   <div className="aspect-square bg-[#F1E7D2]" />
@@ -260,7 +262,7 @@ export default function ShopPage() {
             </EmptyState>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
                 {items.map(p => (
                   <ProductCard key={p.id} product={p} emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
                 ))}
@@ -282,7 +284,7 @@ export default function ShopPage() {
       {drawerOpen && (
         <div className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Фільтри">
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[88%] max-w-sm bg-cream overflow-y-auto p-5 shadow-2xl">
+          <div className="absolute inset-y-0 left-0 w-[88%] max-w-sm bg-white overflow-y-auto p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-black text-forest">Фільтри</h2>
               <button onClick={() => setDrawerOpen(false)} className="p-2 -mr-2" aria-label="Закрити">
@@ -317,7 +319,7 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
   const heading = 'text-base font-black text-gray-900 mb-3'
 
   return (
-    <div className="rounded-2xl bg-white border border-gray-200 p-5 divide-y divide-gray-100">
+    <div className="divide-y divide-gray-100">
       <div className={section}>
         <h3 className={heading}>Категорії</h3>
         <ul className="space-y-0.5">
