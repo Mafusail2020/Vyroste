@@ -1,5 +1,402 @@
 """Admin shop — product management + order management (require_admin).
-Public endpoints live in app/shop.py; shared helpers in app/shop_common.py."""
-from fastapi import APIRouter
+Public endpoints live in app/shop.py; shared helpers in app/shop_common.py.
 
-router = APIRouter(prefix="/shop/admin", tags=["shop-admin"])
+Every route here is admin-only (router-level `require_admin` dependency).
+Runtime uses the Supabase service key, so RLS is bypassed — admins see
+unpublished products and every order.
+"""
+import re
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field, field_validator
+
+from app.admin import require_admin
+from app.deps import get_supabase
+from app.shop_common import (
+    IMAGE_BUCKET,
+    ORDER_STATUSES,
+    PRODUCT_FIELDS,
+    UNITS,
+    attach_items,
+    fetch_order,
+    norm_product,
+    notify_back_in_stock,
+    send_async,
+    send_shipping_email,
+)
+
+router = APIRouter(
+    prefix="/shop/admin",
+    tags=["shop-admin"],
+    dependencies=[Depends(require_admin)],
+)
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_PRICE = 99_999_999.99          # numeric(10,2)
+MAX_TITLE = 200
+MAX_DESCRIPTION = 5000
+MAX_TAGS = 20
+MAX_TAG_LEN = 40
+MAX_PHOTOS = 12
+MAX_TTN = 64
+MAX_NOTE = 2000
+ORDERS_LIMIT = 500
+
+_IMAGE_EXT_BY_TYPE = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/avif": "avif",
+    "image/heic": "heic",
+    "image/heif": "heif",
+}
+
+
+# ── Helpers ─────────────────────────────────────────────────────────────────
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _valid_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
+def _require_uuid(value: str, what: str) -> str:
+    """Malformed ids would make Postgres error out (500) — treat as not found."""
+    if not _valid_uuid(value):
+        raise HTTPException(404, f"{what} not found")
+    return value
+
+
+def _search_term(q: str | None) -> str:
+    """Strip characters with special meaning in PostgREST filters
+    (`%`/`*` wildcards, `,()` in or= lists, quotes/backslash)."""
+    term = re.sub(r'[%*,()"\\:]', " ", q or "")
+    return " ".join(term.split())[:100]
+
+
+def _clean_tags(tags: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for t in tags:
+        t = " ".join(str(t).split())[:MAX_TAG_LEN]
+        key = t.lower()
+        if t and key not in seen:
+            seen.add(key)
+            out.append(t)
+    return out[:MAX_TAGS]
+
+
+def _clean_photos(photos: list[str]) -> list[str]:
+    out: list[str] = []
+    for p in photos:
+        p = str(p).strip()
+        if p and p not in out:
+            out.append(p)
+    return out[:MAX_PHOTOS]
+
+
+def _ensure_category(sb, category_id: str | None) -> None:
+    if category_id is None:
+        return
+    res = sb.table("shop_categories").select("id").eq("id", category_id).maybe_single().execute()
+    if not (res and res.data):
+        raise HTTPException(422, "Категорію не знайдено")
+
+
+# ── Schemas ─────────────────────────────────────────────────────────────────
+
+class _ProductValidators(BaseModel):
+    @field_validator("title", check_fields=False)
+    @classmethod
+    def _title(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Назва не може бути порожньою")
+        return v[:MAX_TITLE]
+
+    @field_validator("description", check_fields=False)
+    @classmethod
+    def _description(cls, v):
+        return v.strip()[:MAX_DESCRIPTION] if v is not None else v
+
+    @field_validator("unit", check_fields=False)
+    @classmethod
+    def _unit(cls, v):
+        if v is not None and v not in UNITS:
+            raise ValueError(f"Одиниця має бути однією з: {', '.join(UNITS)}")
+        return v
+
+    @field_validator("category_id", check_fields=False, mode="before")
+    @classmethod
+    def _category(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        if not _valid_uuid(v):
+            raise ValueError("Некоректна категорія")
+        return str(v)
+
+    @field_validator("price", check_fields=False)
+    @classmethod
+    def _price(cls, v):
+        return round(v, 2) if v is not None else v
+
+    @field_validator("tags", check_fields=False)
+    @classmethod
+    def _tags(cls, v):
+        return _clean_tags(v) if v is not None else v
+
+    @field_validator("photos", check_fields=False)
+    @classmethod
+    def _photos(cls, v):
+        return _clean_photos(v) if v is not None else v
+
+
+class ProductCreate(_ProductValidators):
+    title: str
+    description: str = ""
+    price: float = Field(ge=0, le=MAX_PRICE)
+    unit: str = "шт"
+    category_id: str | None = None
+    photos: list[str] = []
+    tags: list[str] = []
+    in_stock: bool = True
+    is_published: bool = False
+
+
+class ProductUpdate(_ProductValidators):
+    title: str | None = None
+    description: str | None = None
+    price: float | None = Field(default=None, ge=0, le=MAX_PRICE)
+    unit: str | None = None
+    category_id: str | None = None
+    photos: list[str] | None = None
+    tags: list[str] | None = None
+    in_stock: bool | None = None
+    is_published: bool | None = None
+
+
+class OrderUpdate(BaseModel):
+    status: str | None = None
+    ttn: str | None = None
+    admin_note: str | None = None
+
+    @field_validator("status")
+    @classmethod
+    def _status(cls, v):
+        if v is not None and v not in ORDER_STATUSES:
+            raise ValueError(f"Статус має бути одним з: {', '.join(ORDER_STATUSES)}")
+        return v
+
+    @field_validator("ttn")
+    @classmethod
+    def _ttn(cls, v):
+        return " ".join(v.split())[:MAX_TTN] if v is not None else v
+
+    @field_validator("admin_note")
+    @classmethod
+    def _note(cls, v):
+        return v.strip()[:MAX_NOTE] if v is not None else v
+
+
+# ── Products ────────────────────────────────────────────────────────────────
+
+@router.get("/products")
+def list_products(q: str | None = None, category_id: str | None = None):
+    """All products (incl. unpublished), newest first.
+    `category_id=none` → products without a category."""
+    sb = get_supabase()
+    query = sb.table("shop_products").select(PRODUCT_FIELDS).order("created_at", desc=True)
+    term = _search_term(q)
+    if term:
+        query = query.ilike("title", f"%{term}%")
+    if category_id:
+        if category_id == "none":
+            query = query.is_("category_id", "null")
+        elif _valid_uuid(category_id):
+            query = query.eq("category_id", category_id)
+        else:
+            return []
+    rows = query.execute().data or []
+    return [norm_product(p) for p in rows]
+
+
+@router.post("/products", status_code=201)
+def create_product(body: ProductCreate):
+    sb = get_supabase()
+    _ensure_category(sb, body.category_id)
+    r = sb.table("shop_products").insert(body.model_dump()).execute()
+    if not r.data:
+        raise HTTPException(500, "Не вдалося створити товар")
+    return norm_product(r.data[0])
+
+
+@router.patch("/products/{product_id}")
+def update_product(product_id: str, body: ProductUpdate):
+    _require_uuid(product_id, "Product")
+    sb = get_supabase()
+
+    # category_id: null is meaningful (clear category); for every other
+    # (NOT NULL) column an explicit null just means "leave unchanged".
+    data = {
+        k: v for k, v in body.model_dump(exclude_unset=True).items()
+        if v is not None or k == "category_id"
+    }
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    if "category_id" in data:
+        _ensure_category(sb, data["category_id"])
+
+    old_res = (
+        sb.table("shop_products").select("id,in_stock,is_published")
+        .eq("id", product_id).maybe_single().execute()
+    )
+    old = old_res.data if old_res else None
+    if not old:
+        raise HTTPException(404, "Product not found")
+
+    data["updated_at"] = _now()
+    r = sb.table("shop_products").update(data).eq("id", product_id).execute()
+    if not r.data:
+        raise HTTPException(404, "Product not found")
+    product = norm_product(r.data[0])
+
+    # «Повідомити, коли з'явиться»: fire when the product becomes buyable
+    # (in stock AND published) and it was not before — covers both
+    # out-of-stock → in-stock and re-publishing an item restocked while hidden.
+    was_available = bool(old.get("in_stock")) and bool(old.get("is_published"))
+    if product["in_stock"] and product["is_published"] and not was_available:
+        send_async(notify_back_in_stock, product_id)
+    return product
+
+
+@router.delete("/products/{product_id}", status_code=204)
+def delete_product(product_id: str):
+    _require_uuid(product_id, "Product")
+    r = get_supabase().table("shop_products").delete().eq("id", product_id).execute()
+    if not r.data:
+        raise HTTPException(404, "Product not found")
+    return Response(status_code=204)
+
+
+@router.post("/upload")
+async def upload_image(file: UploadFile = File(...)):
+    content_type = (file.content_type or "").lower()
+    if not content_type.startswith("image/"):
+        raise HTTPException(400, "Можна завантажувати лише зображення")
+    blob = await file.read()
+    if not blob:
+        raise HTTPException(400, "Порожній файл")
+    if len(blob) > MAX_IMAGE_BYTES:
+        raise HTTPException(400, "Фото завелике (максимум 5 МБ)")
+
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if not re.fullmatch(r"[a-z0-9]{2,5}", ext):
+        ext = _IMAGE_EXT_BY_TYPE.get(content_type, "jpg")
+    path = f"products/{uuid.uuid4().hex}.{ext}"
+
+    sb = get_supabase()
+    try:
+        sb.storage.from_(IMAGE_BUCKET).upload(
+            path, blob, {"content-type": content_type, "upsert": "false"}
+        )
+    except Exception as e:
+        raise HTTPException(500, f"Upload failed: {e}")
+    return {"url": sb.storage.from_(IMAGE_BUCKET).get_public_url(path)}
+
+
+# ── Orders ──────────────────────────────────────────────────────────────────
+
+@router.get("/orders/counts")
+def order_counts():
+    """Per-status counts over PAID orders (tab badges)."""
+    sb = get_supabase()
+    out: dict[str, int] = {}
+    for s in ORDER_STATUSES:
+        res = (
+            sb.table("shop_orders").select("id", count="exact", head=True)
+            .eq("payment_status", "paid").eq("status", s).execute()
+        )
+        out[s] = res.count or 0
+    return out
+
+
+@router.get("/orders")
+def list_orders(
+    status: str | None = None,
+    include_done: bool = False,
+    include_unpaid: bool = False,
+    q: str | None = None,
+    limit: int = Query(ORDERS_LIMIT, ge=1, le=1000),
+):
+    """Orders with items, newest first. Default: paid only, `done` hidden.
+    An explicit `status` filter wins over `include_done` (status=done shows done)."""
+    if status and status not in ORDER_STATUSES:
+        raise HTTPException(422, f"Unknown status: {status}")
+    sb = get_supabase()
+    query = sb.table("shop_orders").select("*").order("created_at", desc=True).limit(limit)
+    if not include_unpaid:
+        query = query.eq("payment_status", "paid")
+    if status:
+        query = query.eq("status", status)
+    elif not include_done:
+        query = query.neq("status", "done")
+
+    term = _search_term(q)
+    if term:
+        conds = [
+            # values double-quoted: PostgREST or= treats `.`/`,` as syntax
+            f'buyer_name.ilike."%{term}%"',
+            f'buyer_phone.ilike."%{term}%"',
+            f'buyer_email.ilike."%{term}%"',
+        ]
+        bare = term.lstrip("№#").strip()
+        if bare.isdigit() and len(bare) <= 18:
+            conds.append(f"number.eq.{int(bare)}")
+        digits = re.sub(r"\D", "", term)
+        if len(digits) >= 4 and digits != term:
+            # "067 123 45" should still find "+380671234567"
+            conds.append(f'buyer_phone.ilike."%{digits}%"')
+        query = query.or_(",".join(conds))
+
+    orders = query.execute().data or []
+    return attach_items(sb, orders)
+
+
+@router.patch("/orders/{order_id}")
+def update_order(order_id: str, body: OrderUpdate):
+    _require_uuid(order_id, "Order")
+    sb = get_supabase()
+    data = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+
+    old_res = sb.table("shop_orders").select("id,status").eq("id", order_id).maybe_single().execute()
+    old = old_res.data if old_res else None
+    if not old:
+        raise HTTPException(404, "Order not found")
+
+    data["updated_at"] = _now()
+    r = sb.table("shop_orders").update(data).eq("id", order_id).execute()
+    if not r.data:
+        raise HTTPException(404, "Order not found")
+
+    # Email the buyer once the order is saved as `shipping` (so the ТТН,
+    # possibly sent in this same request, is included).
+    if data.get("status") == "shipping" and old.get("status") != "shipping":
+        send_async(send_shipping_email, order_id)
+
+    order = fetch_order(sb, order_id)
+    if not order:
+        raise HTTPException(404, "Order not found")
+    return order
