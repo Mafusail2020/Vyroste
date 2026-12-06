@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import { useAuth } from '../contexts/AuthContext'
 import api from '../lib/api'
+import MyOrders from '../components/shop/MyOrders'
 
 interface Profile {
   id: string
@@ -32,11 +33,14 @@ const PLOT_TYPES = [
   { value: 'garden',  label: 'Город',  icon: '🌿' },
 ] as const
 
-type Tab = 'settings' | 'saved'
+type Tab = 'settings' | 'saved' | 'orders'
+const TABS: Tab[] = ['settings', 'saved', 'orders']
 
 export default function CabinetPage() {
   const { user, signOut } = useAuth()
-  const [tab,      setTab]      = useState<Tab>('settings')
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab') as Tab | null
+  const [tab,      setTab]      = useState<Tab>(initialTab && TABS.includes(initialTab) ? initialTab : 'settings')
   const [profile,  setProfile]  = useState<Profile | null>(null)
   const [regions,  setRegions]  = useState<Region[]>([])
   const [saved,    setSaved]    = useState<SavedArticle[]>([])
@@ -125,7 +129,7 @@ export default function CabinetPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200 mb-8">
-        {([['settings', 'Налаштування'], ['saved', 'Збережені статті']] as [Tab, string][]).map(([t, label]) => (
+        {([['settings', 'Налаштування'], ['saved', 'Збережені статті'], ['orders', 'Мої замовлення']] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -309,6 +313,9 @@ export default function CabinetPage() {
           </div>
         )
       )}
+
+      {/* ── Shop orders ───────────────────────────────────────────────── */}
+      {tab === 'orders' && <MyOrders />}
     </div>
   )
 }

@@ -25,7 +25,7 @@ const SITE = process.env.VITE_SITE_URL ?? 'https://vyroste.ua'
 const API = process.env.VITE_API_URL ?? 'http://localhost:8000'
 const PORT = 4178
 
-const STATIC_ROUTES = ['/', '/about', '/contact', '/blog', '/knowledge', '/map', '/pricing']
+const STATIC_ROUTES = ['/', '/about', '/contact', '/blog', '/knowledge', '/map', '/shop', '/pricing']
 
 function warn(msg) { console.warn(`[prerender] ${msg}`) }
 
@@ -43,6 +43,13 @@ async function dynamicRoutes() {
   if (Array.isArray(posts)) routes.push(...posts.map(p => `/blog/${p.id}`))
   const arts = await fetchJson(`${API}/api/knowledge/articles`)
   if (Array.isArray(arts)) routes.push(...arts.map(a => `/knowledge/${a.slug}`).filter(Boolean))
+  // Shop products are paginated (max 60 per page).
+  for (let page = 1; page <= 50; page++) {
+    const res = await fetchJson(`${API}/api/shop/products?per_page=60&page=${page}`)
+    if (!res || !Array.isArray(res.items) || res.items.length === 0) break
+    routes.push(...res.items.map(p => `/shop/${p.id}`))
+    if (page * 60 >= res.total) break
+  }
   return routes
 }
 

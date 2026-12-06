@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './contexts/AuthContext'
+import { CartProvider } from './contexts/CartContext'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import HomePage from './pages/HomePage'
@@ -26,10 +27,15 @@ import ArticlePage from './pages/ArticlePage'
 import CarePopoverDemo from './pages/CarePopoverDemo'
 import UnsubscribePage from './pages/UnsubscribePage'
 import AgronomPage from './pages/AgronomPage'
+import ShopPage from './pages/ShopPage'
+import ProductPage from './pages/ProductPage'
+import CartPage from './pages/CartPage'
+import ShopOrderSuccessPage from './pages/ShopOrderSuccessPage'
 
 export default function App() {
   return (
     <AuthProvider>
+    <CartProvider>
       <Toaster
         position="top-right"
         toastOptions={{ duration: 4000, style: { fontFamily: 'inherit', fontSize: '14px' } }}
@@ -54,6 +60,10 @@ export default function App() {
           <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/knowledge/:slug" element={<ArticlePage />} />
           <Route path="/map" element={<MapPage />} />
+          <Route path="/shop" element={<ShopPage />} />
+          <Route path="/shop/order/success" element={<ShopOrderSuccessPage />} />
+          <Route path="/shop/:id" element={<ProductPage />} />
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/care-popover-demo" element={<CarePopoverDemo />} />
 
@@ -71,6 +81,7 @@ export default function App() {
           </Route>
         </Route>
       </Routes>
+    </CartProvider>
     </AuthProvider>
   )
 }
