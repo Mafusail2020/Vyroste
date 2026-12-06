@@ -1,7 +1,6 @@
 /* "Fly to cart": a small copy of the product photo arcs from the product into
  * the cart button (marked `data-cart-target`), then the button bumps via a
- * `cart:bump` window event. Pure Web Animations API — no dependency.
- * Skipped (bump only) for users who prefer reduced motion. */
+ * `cart:bump` window event. Pure Web Animations API — no dependency. */
 
 export const CART_BUMP_EVENT = 'cart:bump'
 
@@ -15,8 +14,7 @@ function bump() {
 /** @param source element to fly from (photo frame); @param photo optional image URL; @param emoji fallback glyph */
 export function flyToCart(source: Element | null | undefined, photo?: string | null, emoji = '🫙') {
   const target = document.querySelector('[data-cart-target]')
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (!source || !target || reduced) { bump(); return }
+  if (!source || !target) { bump(); return }
 
   const from = source.getBoundingClientRect()
   const to = target.getBoundingClientRect()

@@ -94,9 +94,6 @@ body {
 /* Below-the-fold doodles wait inside a host until it scrolls into view. */
 .doodle-host .doodle-draw { animation-play-state: paused; }
 .doodle-host.in .doodle-draw { animation-play-state: running; }
-@media (prefers-reduced-motion: reduce) {
-  .doodle-draw { animation: none; clip-path: none; opacity: 1; }
-}
 /* White outline tracing a (transparent) doodle's shape. */
 .doodle-outline {
   filter:
@@ -135,8 +132,4 @@ body {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
   animation: heart-burst 600ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
-}
-@media (prefers-reduced-motion: reduce) {
-  .anim-cart-bump, .anim-badge-pop, .anim-slide-in { animation: none; }
-  .anim-heart-burst { display: none; }
 }

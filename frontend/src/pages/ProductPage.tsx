@@ -139,7 +139,7 @@ function ProductView({ id }: { id: string }) {
                 <div className="mt-6 flex gap-3">
                   <div className="relative flex-1 h-12">
                     <div inert={!inCart}
-                      className={`absolute left-0 top-0 h-12 flex items-center transition-all duration-500 ease-out motion-reduce:transition-none ${
+                      className={`absolute left-0 top-0 h-12 flex items-center transition-all duration-500 ease-out ${
                         inCart ? 'translate-x-0 opacity-100' : 'translate-x-10 opacity-0'
                       }`}>
                       <QtyStepper value={cartQty || 1} onChange={n => cart.setQuantity(p.id, n)}
@@ -147,7 +147,7 @@ function ProductView({ id }: { id: string }) {
                     </div>
                     <button onClick={inCart ? () => navigate(CART_PATH) : buy}
                       style={{ left: inCart ? STEPPER_W + 12 : 0 }}
-                      className={`absolute top-0 right-0 z-10 h-12 flex items-center justify-center gap-2 rounded-lg border-2 border-shop-green text-lg whitespace-nowrap overflow-hidden transition-[left,background-color,color] duration-500 ease-out motion-reduce:transition-none ${
+                      className={`absolute top-0 right-0 z-10 h-12 flex items-center justify-center gap-2 rounded-lg border-2 border-shop-green text-lg whitespace-nowrap overflow-hidden transition-[left,background-color,color] duration-500 ease-out ${
                         inCart ? 'bg-white text-shop-green hover:bg-[#EEF7F1]' : 'bg-shop-green text-white hover:bg-shop-green-dark'
                       }`}>
                       {inCart ? <Check className="w-6 h-6 shrink-0" /> : <ShoppingCart className="w-6 h-6 shrink-0" />}
