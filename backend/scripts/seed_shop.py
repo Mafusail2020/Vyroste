@@ -1,10 +1,15 @@
 """
-Seed ~20 demo shop products (published, no photos — cards fall back to the
-category emoji). Idempotent: products are matched by title and skipped if present.
-Requires migration 020_shop.sql (which also seeds the categories).
+Seed demo shop data: ~20 published products (no photos — cards fall back to the
+category emoji) and 4 demo orders in different states for the admin «Замовлення»
+tab. Idempotent: products are matched by title, demo orders by their
+@example.com buyer email. Requires migration 020_shop.sql (seeds categories).
 
-Run from backend/: python scripts/seed_shop.py [--dry-run]
+Run from backend/:
+  python scripts/seed_shop.py            # products + demo orders
+  python scripts/seed_shop.py --dry-run  # preview only
+  python scripts/seed_shop.py --remove   # delete all demo products + demo orders
 """
+from datetime import datetime, timedelta, timezone
 import os
 import sys
 
@@ -60,8 +65,68 @@ PRODUCTS = [
 ]
 
 
+DEMO_EMAIL_DOMAIN = "@example.com"   # reserved domain — order emails go nowhere
+
+# (buyer, phone, email, delivery, city, branch, address, comment, status, paid, ttn, days_ago, [(title, qty)])
+ORDERS = [
+    ("Олена Петренко", "+380 67 123 45 67", "olena" + DEMO_EMAIL_DOMAIN, "nova_poshta", "Київ", "Відділення №12",
+     "вул. Садова, 5, кв. 12", "Зателефонуйте перед відправкою, будь ласка", "pending", True, "", 0,
+     [("Полуничне варення «Бабусине»", 2), ("Мед липовий", 1)]),
+    ("Микола Коваль", "+380 50 765 43 21", "mykola" + DEMO_EMAIL_DOMAIN, "ukrposhta", "Полтава", "36000",
+     "вул. Соборності, 21", "", "shipping", True, "20450123456789", 2,
+     [("Огірки мариновані хрусткі", 3), ("Аджика гостра домашня", 2)]),
+    ("Галина Шевчук", "+380 93 111 22 33", "halyna" + DEMO_EMAIL_DOMAIN, "nova_poshta", "Львів", "Поштомат №5521",
+     "просп. Свободи, 1", "", "done", True, "20450987654321", 9,
+     [("Чай трав'яний «Карпатський збір»", 2), ("Горіхи в меду", 1)]),
+    ("Іван Бондар", "+380 66 000 11 22", "ivan" + DEMO_EMAIL_DOMAIN, "nova_poshta", "Одеса", "Відділення №3",
+     "вул. Дерибасівська, 10", "", "pending", False, "", 1,
+     [("Вишневе варення без кісточок", 1)]),   # unpaid = abandoned checkout
+]
+
+
+def seed_orders(sb, dry_run: bool) -> None:
+    existing = sb.table("shop_orders").select("id").like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
+    if existing:
+        print(f"{len(existing)} demo order(s) already present — skipping orders.")
+        return
+    products = {p["title"]: p for p in sb.table("shop_products").select("id,title,unit,price").execute().data or []}
+    now = datetime.now(timezone.utc)
+    for (name, phone, email, delivery, city, branch, address, comment,
+         status, paid, ttn, days_ago, lines) in ORDERS:
+        items = [(products[t], q) for t, q in lines if t in products]
+        if not items:
+            continue
+        total = round(sum(float(p["price"]) * q for p, q in items), 2)
+        created = (now - timedelta(days=days_ago, hours=3)).isoformat()
+        print(f"  + order {name} — {status}{'' if paid else ' (unpaid)'} — {total} ₴")
+        if dry_run:
+            continue
+        order = sb.table("shop_orders").insert({
+            "buyer_name": name, "buyer_phone": phone, "buyer_email": email,
+            "delivery_method": delivery, "city": city, "branch": branch, "address": address,
+            "comment": comment, "total": total, "status": status, "ttn": ttn,
+            "payment_status": "paid" if paid else "unpaid",
+            "paid_at": created if paid else None, "created_at": created, "updated_at": created,
+        }).execute().data[0]
+        sb.table("shop_order_items").insert([
+            {"order_id": order["id"], "product_id": p["id"], "title": p["title"], "unit": p["unit"],
+             "price": float(p["price"]), "quantity": q}
+            for p, q in items
+        ]).execute()
+
+
+def remove_demo(sb) -> None:
+    orders = sb.table("shop_orders").delete().like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
+    titles = [p[1] for p in PRODUCTS]
+    products = sb.table("shop_products").delete().in_("title", titles).execute().data or []
+    print(f"Removed {len(orders)} demo order(s) and {len(products)} demo product(s).")
+
+
 def main(dry_run: bool) -> None:
     sb = create_client(settings.supabase_url, settings.supabase_service_key)
+    if "--remove" in sys.argv:
+        remove_demo(sb)
+        return
     cats = {c["slug"]: c["id"] for c in sb.table("shop_categories").select("id,slug").execute().data or []}
     if not cats:
         sys.exit("No shop_categories found — run migrations/020_shop.sql first.")
@@ -77,12 +142,12 @@ def main(dry_run: bool) -> None:
         })
 
     print(f"{len(rows)} new product(s), {len(PRODUCTS) - len(rows)} already present.")
-    if dry_run or not rows:
-        for r in rows:
-            print(f"  + {r['title']} — {r['price']} ₴ / {r['unit']}")
-        return
-    sb.table("shop_products").insert(rows).execute()
-    print("Done.")
+    for r in rows:
+        print(f"  + {r['title']} — {r['price']} ₴ / {r['unit']}")
+    if rows and not dry_run:
+        sb.table("shop_products").insert(rows).execute()
+    seed_orders(sb, dry_run)
+    print("Dry run — nothing written." if dry_run else "Done.")
 
 
 if __name__ == "__main__":

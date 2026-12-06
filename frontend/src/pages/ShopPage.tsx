@@ -2,7 +2,7 @@
  * the right. All filters live in the URL (?q=&cat=&min=&max=&tags=&stock=1&sort=)
  * so the Back button and shared links keep them. */
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
@@ -165,66 +165,35 @@ export default function ShopPage() {
         path="/shop"
       />
 
-      {/* Breadcrumbs + title */}
-      <nav className="text-sm text-gray-500 mb-2" aria-label="Навігація">
-        <Link to="/" className="hover:text-forest">Головна</Link>
-        <span className="mx-2">›</span>
-        {activeCat ? (
-          <>
-            <button onClick={() => update({ cat: undefined })} className="hover:text-forest">Магазин</button>
-            <span className="mx-2">›</span>
-            <span className="text-gray-700">{activeCat.name}</span>
-          </>
-        ) : <span className="text-gray-700">Магазин</span>}
-      </nav>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-black text-forest">
-            {activeCat ? `${activeCat.emoji} ${activeCat.name}` : 'Магазин'}
-          </h1>
-          <p className="mt-1 text-base text-gray-600">Домашні смаколики — варимо, солимо й пакуємо самі.</p>
-        </div>
-        <ShopCartButton />
-      </div>
-
-      {/* Search */}
-      <form
-        onSubmit={e => { e.preventDefault(); update({ q: search.trim() || undefined }) }}
-        className="mt-5 flex gap-2"
-        role="search"
-      >
-        <label className="relative flex-1">
-          <span className="sr-only">Пошук товарів</span>
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="search" value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Що шукаємо? Наприклад: полуничне варення"
-            className="w-full h-14 pl-12 pr-4 rounded-2xl border-2 border-gray-200 bg-white text-base outline-none focus:border-forest transition-colors"
-          />
-        </label>
-        <button type="submit" className="h-14 px-6 md:px-8 rounded-2xl bg-forest text-white text-base font-bold hover:bg-forest-dark transition-colors">
-          Знайти
-        </button>
-      </form>
-
-      {/* Category tiles on the landing view */}
-      {!activeCat && !query.q && categories.length > 0 && (
-        <div className="mt-6 flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
-          {categories.filter(c => (c.product_count ?? 0) > 0).map(c => (
-            <button key={c.id} onClick={() => update({ cat: c.slug })}
-              className="shrink-0 flex flex-col items-center justify-center w-28 h-28 rounded-2xl bg-white border border-[#E6DCC6] hover:border-forest hover:shadow-md transition-all">
-              <span className="text-4xl" aria-hidden="true">{c.emoji}</span>
-              <span className="mt-1.5 px-2 text-center text-sm font-semibold text-gray-700 leading-tight">{c.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-8 flex gap-8 items-start">
-        {/* Desktop sidebar */}
+      <div className="flex gap-8 items-start">
+        {/* Desktop sidebar — one solid panel */}
         <aside className="hidden lg:block w-72 shrink-0 sticky top-28">{filters}</aside>
 
         <section className="flex-1 min-w-0">
+          {/* Search (button inline on the right) + cart */}
+          <div className="flex gap-3 mb-5">
+            <form
+              onSubmit={e => { e.preventDefault(); update({ q: search.trim() || undefined }) }}
+              className="relative flex-1"
+              role="search"
+            >
+              <label>
+                <span className="sr-only">Пошук товарів</span>
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                <input
+                  type="search" value={search} onChange={e => setSearch(e.target.value)}
+                  placeholder="Що шукаємо? Наприклад: полуничне варення"
+                  className="w-full h-14 pl-12 pr-32 rounded-2xl border-2 border-gray-200 bg-white text-base outline-none focus:border-forest transition-colors"
+                />
+              </label>
+              <button type="submit"
+                className="absolute right-1.5 top-1.5 bottom-1.5 px-6 rounded-xl bg-forest text-white text-base font-bold hover:bg-forest-dark transition-colors">
+                Знайти
+              </button>
+            </form>
+            <ShopCartButton />
+          </div>
+
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <button onClick={() => setDrawerOpen(true)}
@@ -344,11 +313,11 @@ interface FiltersProps {
 
 function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggleTag, onInStock, onReset, hasFilters }: FiltersProps) {
   const allCount = categories.reduce((s, c) => s + (c.product_count ?? 0), 0)
-  const section = 'rounded-2xl bg-white border border-gray-200 p-4'
+  const section = 'py-5 first:pt-0 last:pb-0'
   const heading = 'text-base font-black text-gray-900 mb-3'
 
   return (
-    <div className="space-y-4">
+    <div className="rounded-2xl bg-white border border-gray-200 p-5 divide-y divide-gray-100">
       <div className={section}>
         <h3 className={heading}>Категорії</h3>
         <ul className="space-y-0.5">
@@ -386,9 +355,11 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
       </div>
 
       {hasFilters && (
-        <button onClick={onReset} className="w-full h-12 rounded-xl border-2 border-gray-300 bg-white text-base font-bold text-gray-700 hover:border-forest hover:text-forest">
-          Скинути всі фільтри
-        </button>
+        <div className={section}>
+          <button onClick={onReset} className="w-full h-12 rounded-xl border-2 border-gray-300 bg-white text-base font-bold text-gray-700 hover:border-forest hover:text-forest">
+            Скинути всі фільтри
+          </button>
+        </div>
       )}
     </div>
   )

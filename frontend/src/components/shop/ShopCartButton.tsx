@@ -13,7 +13,7 @@ export default function ShopCartButton() {
     <Link
       to={CART_PATH}
       aria-label={count ? `Кошик, товарів: ${count}` : 'Кошик'}
-      className={`shrink-0 inline-flex items-center gap-2.5 h-12 pl-4 pr-5 rounded-2xl border-2 text-base font-bold transition-colors ${
+      className={`shrink-0 inline-flex items-center gap-2.5 h-14 pl-4 pr-5 rounded-2xl border-2 text-base font-bold transition-colors ${
         count ? 'border-forest bg-forest text-white hover:bg-forest-dark' : 'border-gray-200 bg-white text-gray-700 hover:border-forest hover:text-forest'
       }`}
     >
@@ -25,7 +25,7 @@ export default function ShopCartButton() {
           </span>
         )}
       </span>
-      <span>{count ? formatUAH(total) : 'Кошик'}</span>
+      <span className="hidden sm:inline">{count ? formatUAH(total) : 'Кошик'}</span>
     </Link>
   )
 }

@@ -241,7 +241,8 @@ For every new feature or slice:
     shop_orders, shop_order_items, shop_stock_alerts). Order `status` pending → shipping → done
     (or cancelled); `payment_status` unpaid|paid — unpaid = abandoned checkout.
   - **Supabase Storage**: create a public bucket `shop-images` (product photos).
-  - Seed: `python scripts/seed_shop.py` (~20 demo products; `--dry-run` to preview).
+  - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
+    `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;
     new-order alerts go to every `is_admin` user). Contract types: `frontend/src/lib/shopTypes.ts`.
   - Public `app/shop.py` (`/api/shop/...`): categories, facets, filtered/sorted/paged products,
