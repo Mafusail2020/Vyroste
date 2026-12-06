@@ -7,7 +7,7 @@ tab. Idempotent: products are matched by title, demo orders by their
 Run from backend/:
   python scripts/seed_shop.py            # products + demo orders
   python scripts/seed_shop.py --dry-run  # preview only
-  python scripts/seed_shop.py --remove   # delete all demo products + demo orders
+  python scripts/seed_shop.py --remove   # delete demo products, orders and demo-*.jpg photos
 """
 from datetime import datetime, timedelta, timezone
 import os
@@ -119,7 +119,16 @@ def remove_demo(sb) -> None:
     orders = sb.table("shop_orders").delete().like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
     titles = [p[1] for p in PRODUCTS]
     products = sb.table("shop_products").delete().in_("title", titles).execute().data or []
-    print(f"Removed {len(orders)} demo order(s) and {len(products)} demo product(s).")
+    # Demo photos were uploaded as shop-images/products/demo-<uuid>.jpg
+    files = []
+    try:
+        listed = sb.storage.from_("shop-images").list("products", {"limit": 1000}) or []
+        files = [f"products/{f['name']}" for f in listed if f.get("name", "").startswith("demo-")]
+        if files:
+            sb.storage.from_("shop-images").remove(files)
+    except Exception as e:
+        print(f"(could not clean demo photos: {e})")
+    print(f"Removed {len(orders)} demo order(s), {len(products)} demo product(s), {len(files)} demo photo(s).")
 
 
 def main(dry_run: bool) -> None:
