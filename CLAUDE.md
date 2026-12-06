@@ -60,7 +60,18 @@ fix(scope): short description
 chore: short description
 ```
 
-Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `infra`
+Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `shop`, `infra`
+
+## Feature Workflow
+
+For every new feature or slice:
+
+1. **Plan first** — write out everything that will be added (DB, API, UI, files) plus open
+   questions/objections. Ask, don't guess. Write no code yet.
+2. **Wait for explicit approval** of the plan (and answers to the questions).
+3. **Separate branch** — only after approval, branch off `main` (`feat/slice-N-<name>`) and
+   work there, one commit per workstream.
+4. **Finish with a PR** into `main`; update the Slice Progress section below in the same PR.
 
 ## Slice Progress
 
@@ -225,3 +236,24 @@ Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `infra`
     `build` script now ends with `node scripts/prerender.mjs` (self-skips if puppeteer absent).
   - Manual: run migration `019`; `npm install` (puppeteer); set `VITE_SITE_URL` + `VITE_API_URL`
     at build; add a 1200×630 `frontend/public/og-default.png`.
+- [x] Slice 22 — Магазин (single-seller shop: we are the only seller)
+  - Migration: `backend/migrations/020_shop.sql` (shop_categories [seeded], shop_products,
+    shop_orders, shop_order_items, shop_stock_alerts). Order `status` pending → shipping → done
+    (or cancelled); `payment_status` unpaid|paid — unpaid = abandoned checkout.
+  - **Supabase Storage**: create a public bucket `shop-images` (product photos).
+  - Seed: `python scripts/seed_shop.py` (~20 demo products; `--dry-run` to preview).
+  - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;
+    new-order alerts go to every `is_admin` user). Contract types: `frontend/src/lib/shopTypes.ts`.
+  - Public `app/shop.py` (`/api/shop/...`): categories, facets, filtered/sorted/paged products,
+    product detail (+related, views), back-in-stock subscribe, guest-friendly cart checkout
+    (re-priced server-side) → WayForPay with orderReference `shop_<order_id>`, buyer orders.
+    The shared `/api/payments/webhook` routes `shop_` refs to `handle_shop_payment` — never
+    to the Premium branch. Card payment only; delivery Нова Пошта / Укрпошта at carrier rates;
+    stock is an in/out toggle (no quantities).
+  - Admin `app/shop_admin.py` (`/api/shop/admin/...`, router-level `require_admin`): product CRUD
+    + photo upload, orders list (paid only / done hidden by default) + counts + status/ТТН/note
+    update (moving to `shipping` emails the buyer; re-stocking emails subscribers).
+  - UI: `/shop` (Rozetka-style filter sidebar, URL-synced filters, jar-label `ProductCard`),
+    `/shop/:id`, `/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
+    (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин» + basket
+    badge. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
