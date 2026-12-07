@@ -259,6 +259,10 @@ For every new feature or slice:
     with 7 rows). Public `GET /api/shop/showcase` (visible, non-empty, tiles collapsed by variant
     group; [] before the migration). Admin tab «🏷 Вітрина»: add/rename/hide/reorder/delete rows,
     search-and-add/reorder/remove products. Rows show only on the shop start view (no filters).
+  - Search & filters (modelled on francis-miot.com): `GET /api/shop/suggest` live suggestions
+    (`SearchBox`: 2+ chars, 8 results, keyboard nav); search matches title/description/variant
+    label/tags. `/api/shop/products` filters in Python and returns `facets` (live per-option
+    counts for categories/tags/units, each ignoring its own filter); `units` = «Фасування».
   - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
     `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;
