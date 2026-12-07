@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
+import { ArrowDown, ArrowUp, Check, Circle, ExternalLink, ImagePlus, MapPin, Plus, Star, Trash2, X } from 'lucide-react'
 import api from '../lib/api'
+import AdminShopProducts from '../components/admin/AdminShopProducts'
+import AdminShopOrders from '../components/admin/AdminShopOrders'
+import AdminShowcase from '../components/admin/AdminShowcase'
+import {
+  AdminGate, AdminShell, Confirm, Empty, PageHead, Section, SkeletonRows, Spinner, Stat,
+  type AdminTab,
+} from '../components/admin/ui'
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 
@@ -89,14 +97,6 @@ const COLOR_PRESETS = [
 
 const QUICK_EMOJIS = ['🌱','🌿','🍅','🥒','🥕','🌻','🌙','🌡️','🗺️','🍓','🌸','🌳','🪴','🌾','💧','🌍']
 
-const CATEGORY_STYLE: Record<string, { bg: string; text: string }> = {
-  'Місячний календар': { bg: 'bg-purple-100', text: 'text-purple-700' },
-  'Вирощування':       { bg: 'bg-green-100',  text: 'text-green-700' },
-  'Поради':            { bg: 'bg-blue-100',   text: 'text-blue-700'  },
-  'Технології':        { bg: 'bg-amber-100',  text: 'text-amber-700' },
-  'Мапи':              { bg: 'bg-teal-100',   text: 'text-teal-700'  },
-}
-
 /* ─── Blog form state ────────────────────────────────────────────────────── */
 
 function emptyForm() {
@@ -119,7 +119,10 @@ function emptyForm() {
 export default function AdminPage() {
   const [isAdmin,   setIsAdmin]   = useState<boolean | null>(null)
   const [pageLoad,  setPageLoad]  = useState(true)
-  const [activeTab, setActiveTab] = useState<'nurseries' | 'reviews' | 'admins' | 'blog' | 'newsletter'>('nurseries')
+  const location = useLocation()
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    () => (location.state as { tab?: AdminTab } | null)?.tab ?? 'nurseries',
+  )
 
   // Nurseries
   const [nurseries, setNurseries] = useState<Nursery[]>([])
@@ -416,262 +419,192 @@ export default function AdminPage() {
   }
 
   /* ── Access gates ── */
-  if (pageLoad) return (
-    <div className="flex items-center justify-center py-32">
-      <div className="w-8 h-8 border-4 border-forest border-t-transparent rounded-full animate-spin" />
-    </div>
-  )
+  if (pageLoad || !isAdmin) return <AdminGate loading={pageLoad} />
 
-  if (!isAdmin) return (
-    <div className="max-w-xl mx-auto px-6 py-20 text-center">
-      <div className="text-5xl mb-4">🔒</div>
-      <h2 className="text-2xl font-black text-gray-700 uppercase mb-3">Доступ заборонено</h2>
-      <p className="text-gray-400 mb-8 text-sm">Ця сторінка доступна лише адміністраторам.</p>
-      <Link to="/dashboard" className="text-forest hover:underline text-sm">← До дашборду</Link>
-    </div>
-  )
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('uk-UA')
 
   /* ── Main ── */
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 pb-20">
+    <AdminShell active={activeTab} onSelect={setActiveTab}
+      counts={{ nurseries: nurseries.length, reviews: reviews.length }}>
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-black text-forest uppercase">Адміністрування</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Виросте — панель управління</p>
-        </div>
-        <Link to="/admin/knowledge"
-          className="px-4 py-2.5 rounded-xl bg-card-purple text-navy text-sm font-bold uppercase tracking-wide hover:brightness-95 transition">
-          📚 База знань
-        </Link>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-8 w-fit">
-        {(['nurseries', 'reviews', 'admins', 'blog', 'newsletter'] as const).map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`px-5 py-2 rounded-lg text-sm font-bold transition-all duration-150
-              ${activeTab === tab ? 'bg-white text-forest shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-            {tab === 'nurseries'
-              ? `🏡 Розсадники ${nurseries.length > 0 ? `(${nurseries.length})` : ''}`
-              : tab === 'reviews'
-              ? `⭐ Відгуки ${reviews.length > 0 ? `(${reviews.length})` : ''}`
-              : tab === 'admins'
-              ? '🛡 Адміни'
-              : tab === 'blog'
-              ? '📝 Блог'
-              : '✉️ Розсилка'}
-          </button>
-        ))}
-      </div>
-
-      {/* ── NURSERIES TAB ──────────────────────────────────────────────── */}
+      {/* ── NURSERIES ─────────────────────────────────────────────────── */}
       {activeTab === 'nurseries' && (
         <>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-black text-sm uppercase tracking-wide text-gray-700">Розсадники на перевірці</h2>
-            <span className="text-sm font-semibold bg-amber-100 text-amber-700 px-3 py-1 rounded-full">
-              {nurseries.length} очікують
-            </span>
-          </div>
+          <PageHead title="Розсадники"
+            caption="Заявки від розсадників, що чекають перевірки. Після верифікації розсадник зʼявляється на мапі."
+            actions={<Stat value={nurseries.length}>очікують<br />перевірки</Stat>} />
 
           {nurseries.length === 0 ? (
-            <div className="text-center py-20 text-gray-400">
-              <div className="text-4xl mb-3">✅</div>
-              <p>Немає заявок на перевірку</p>
-            </div>
+            <Empty title="Немає заявок на перевірку" hint="Нові заявки зʼявляться тут автоматично." />
           ) : (
-            <div className="space-y-4">
+            <div className="adm-list">
               {nurseries.map(n => (
-                <div key={n.id} className="bg-white border border-gray-200 rounded-2xl p-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-gray-800 text-lg mb-1">{n.name}</h3>
-                      {n.description && <p className="text-sm text-gray-500 mb-3">{n.description}</p>}
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500">
-                        {n.address && <span>📍 {n.address}</span>}
-                        {n.phone && <span>📞 <a href={`tel:${n.phone}`} className="text-forest hover:underline">{n.phone}</a></span>}
-                        {n.email && <span>✉️ <a href={`mailto:${n.email}`} className="text-forest hover:underline">{n.email}</a></span>}
-                        {n.website && <span>🌐 <a href={n.website} target="_blank" rel="noopener noreferrer" className="text-forest hover:underline">{n.website.replace(/^https?:\/\//, '')}</a></span>}
-                      </div>
-                      <div className="mt-2 text-xs text-gray-300">
-                        {n.latitude.toFixed(4)}, {n.longitude.toFixed(4)} · Подано: {new Date(n.created_at).toLocaleDateString('uk-UA')}
-                      </div>
+                <article key={n.id} className="py-5 flex flex-col md:flex-row md:items-start gap-5">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h3 className="text-base font-bold text-adm-heading">{n.name}</h3>
+                      <span className="adm-caption tnum">Подано {fmtDate(n.created_at)}</span>
                     </div>
-                    <div className="flex flex-col gap-2 shrink-0">
-                      <button onClick={() => setStatus(n.id, 'verified')} disabled={acting === n.id}
-                        className="px-4 py-2 bg-[#6E9150] text-white text-sm font-bold rounded-xl hover:bg-[#5e7d42] transition-colors disabled:opacity-40 flex items-center gap-1.5">
-                        {acting === n.id
-                          ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          : '✓'} Верифікувати
-                      </button>
-                      <button onClick={() => setStatus(n.id, 'rejected')} disabled={acting === n.id}
-                        className="px-4 py-2 border-2 border-red-200 text-red-500 text-sm font-bold rounded-xl hover:bg-red-50 transition-colors disabled:opacity-40">
-                        ✗ Відхилити
-                      </button>
-                      <a href={`https://maps.google.com/?q=${n.latitude},${n.longitude}`}
-                        target="_blank" rel="noopener noreferrer"
-                        className="px-4 py-1.5 border border-gray-200 text-gray-500 text-xs rounded-xl hover:bg-gray-50 transition-colors text-center">
-                        🗺️ Перевірити місце
-                      </a>
-                    </div>
+                    {n.description && <p className="mt-1.5 text-sm text-adm-muted">{n.description}</p>}
+                    <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-1.5 text-[13px]">
+                      {n.address && <Field label="Адреса">{n.address}</Field>}
+                      {n.phone && <Field label="Телефон"><a href={`tel:${n.phone}`} className="underline decoration-adm-line underline-offset-2 hover:decoration-adm-ink">{n.phone}</a></Field>}
+                      {n.email && <Field label="Email"><a href={`mailto:${n.email}`} className="underline decoration-adm-line underline-offset-2 hover:decoration-adm-ink break-all">{n.email}</a></Field>}
+                      {n.website && <Field label="Сайт"><a href={n.website} target="_blank" rel="noopener noreferrer" className="underline decoration-adm-line underline-offset-2 hover:decoration-adm-ink break-all">{n.website.replace(/^https?:\/\//, '')}</a></Field>}
+                      <Field label="Координати"><span className="tnum">{n.latitude.toFixed(4)}, {n.longitude.toFixed(4)}</span></Field>
+                    </dl>
                   </div>
-                </div>
+                  <div className="flex flex-wrap md:flex-col gap-2 shrink-0 md:w-48">
+                    <button onClick={() => setStatus(n.id, 'verified')} disabled={acting === n.id}
+                      className="adm-btn adm-btn-primary">
+                      {acting === n.id ? <Spinner /> : <Check className="w-4 h-4" />} Верифікувати
+                    </button>
+                    <button onClick={() => setStatus(n.id, 'rejected')} disabled={acting === n.id}
+                      className="adm-btn adm-btn-danger">
+                      <X className="w-4 h-4" /> Відхилити
+                    </button>
+                    <a href={`https://maps.google.com/?q=${n.latitude},${n.longitude}`}
+                      target="_blank" rel="noopener noreferrer"
+                      className="adm-btn adm-btn-sm adm-btn-quiet">
+                      <MapPin className="w-4 h-4" /> Перевірити місце
+                    </a>
+                  </div>
+                </article>
               ))}
             </div>
           )}
         </>
       )}
 
-      {/* ── REVIEWS TAB ────────────────────────────────────────────────── */}
+      {/* ── REVIEWS ───────────────────────────────────────────────────── */}
       {activeTab === 'reviews' && (
         <>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-black text-sm uppercase tracking-wide text-gray-700">Відгуки на модерації</h2>
-            <span className="text-sm font-semibold bg-amber-100 text-amber-700 px-3 py-1 rounded-full">
-              {reviews.length} очікують
-            </span>
-          </div>
+          <PageHead title="Відгуки"
+            caption="Відгуки про розсадники. Покупці бачать відгук лише після схвалення."
+            actions={!reviewsLoading && <Stat value={reviews.length}>на<br />модерації</Stat>} />
 
           {reviewsLoading ? (
-            <div className="space-y-3">
-              {[0, 1, 2].map(i => <div key={i} className="bg-white rounded-2xl border border-gray-200 h-28 animate-pulse" />)}
-            </div>
+            <SkeletonRows n={3} h="h-20" />
           ) : reviews.length === 0 ? (
-            <div className="text-center py-20 text-gray-400">
-              <div className="text-4xl mb-3">✅</div>
-              <p>Немає відгуків на перевірці</p>
-            </div>
+            <Empty title="Немає відгуків на перевірці" />
           ) : (
-            <div className="space-y-4">
+            <div className="adm-list">
               {reviews.map(r => (
-                <div key={r.id} className="bg-white border border-gray-200 rounded-2xl p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <span className="font-bold text-gray-800">{r.author_name || 'Користувач'}</span>
-                        <span className="flex">
-                          {[0, 1, 2, 3, 4].map(s => (
-                            <span key={s} className={s < r.rating ? 'text-amber-400' : 'text-gray-300'}>★</span>
-                          ))}
-                        </span>
-                        <span className="text-xs text-gray-400">· {new Date(r.created_at).toLocaleDateString('uk-UA')}</span>
-                      </div>
-                      <p className="text-xs text-gray-400 mb-2">Розсадник: <span className="font-semibold text-gray-600">{r.nursery_name ?? r.nursery_id}</span></p>
-                      <p className="text-sm text-gray-700 leading-relaxed">{r.text}</p>
+                <article key={r.id} className="py-5 flex flex-col md:flex-row md:items-start gap-5">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-bold text-adm-heading">{r.author_name || 'Користувач'}</span>
+                      <span className="flex text-[15px] leading-none" aria-label={`Оцінка ${r.rating} з 5`}>
+                        {[0, 1, 2, 3, 4].map(s => (
+                          <span key={s} className={s < r.rating ? 'text-adm-ink' : 'text-adm-line'}>★</span>
+                        ))}
+                      </span>
+                      <span className="adm-caption tnum">{fmtDate(r.created_at)}</span>
                     </div>
-                    <div className="flex flex-col gap-2 shrink-0">
-                      <button onClick={() => moderateReview(r.id, 'approved')} disabled={acting === r.id}
-                        className="px-4 py-2 bg-[#6E9150] text-white text-sm font-bold rounded-xl hover:bg-[#5e7d42] transition-colors disabled:opacity-40 flex items-center gap-1.5">
-                        {acting === r.id
-                          ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          : '✓'} Схвалити
-                      </button>
-                      <button onClick={() => moderateReview(r.id, 'rejected')} disabled={acting === r.id}
-                        className="px-4 py-2 border-2 border-red-200 text-red-500 text-sm font-bold rounded-xl hover:bg-red-50 transition-colors disabled:opacity-40">
-                        ✗ Відхилити
-                      </button>
-                    </div>
+                    <p className="mt-1 adm-caption">Розсадник: <span className="font-semibold text-adm-ink">{r.nursery_name ?? r.nursery_id}</span></p>
+                    <p className="mt-2.5 text-sm leading-relaxed">{r.text}</p>
                   </div>
-                </div>
+                  <div className="flex flex-wrap md:flex-col gap-2 shrink-0 md:w-40">
+                    <button onClick={() => moderateReview(r.id, 'approved')} disabled={acting === r.id}
+                      className="adm-btn adm-btn-primary">
+                      {acting === r.id ? <Spinner /> : <Check className="w-4 h-4" />} Схвалити
+                    </button>
+                    <button onClick={() => moderateReview(r.id, 'rejected')} disabled={acting === r.id}
+                      className="adm-btn adm-btn-danger">
+                      <X className="w-4 h-4" /> Відхилити
+                    </button>
+                  </div>
+                </article>
               ))}
             </div>
           )}
         </>
       )}
 
-      {/* ── ADMINS TAB ─────────────────────────────────────────────────── */}
+      {/* ── ADMINS ────────────────────────────────────────────────────── */}
       {activeTab === 'admins' && (
         <>
-          <div className="mb-6">
-            <h2 className="font-black text-sm uppercase tracking-wide text-gray-700 mb-1">Адміністратори</h2>
-            <p className="text-xs text-gray-400">Надайте або зніміть права доступу за email користувача.</p>
-          </div>
+          <PageHead title="Адміністратори" caption="Надайте або зніміть права доступу за email користувача." />
 
-          {/* Add admin */}
-          <form onSubmit={addAdmin} className="flex gap-2 mb-6 max-w-md">
-            <input
-              type="email" value={newAdminEmail} onChange={e => setNewAdminEmail(e.target.value)}
-              placeholder="email@example.com" required
-              className="flex-1 px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest"
-            />
-            <button type="submit" disabled={addingAdmin}
-              className="px-5 py-2.5 rounded-xl bg-forest text-white text-sm font-bold hover:bg-forest-dark transition-colors disabled:opacity-40 flex items-center gap-2 shrink-0">
-              {addingAdmin && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-              Додати
-            </button>
-          </form>
+          <Section title="Додати адміна">
+            <form onSubmit={addAdmin} className="flex flex-col sm:flex-row gap-2 max-w-xl">
+              <label className="flex-1">
+                <span className="sr-only">Email користувача</span>
+                <input type="email" value={newAdminEmail} onChange={e => setNewAdminEmail(e.target.value)}
+                  placeholder="email@example.com" required className="adm-input" />
+              </label>
+              <button type="submit" disabled={addingAdmin} className="adm-btn adm-btn-primary">
+                {addingAdmin && <Spinner />} Додати
+              </button>
+            </form>
+          </Section>
 
-          {/* Admins list */}
-          {adminsLoading ? (
-            <div className="space-y-2">{[0, 1].map(i => <div key={i} className="bg-white rounded-xl border border-gray-200 h-16 animate-pulse" />)}</div>
-          ) : admins.length === 0 ? (
-            <div className="text-center py-16 text-gray-400"><div className="text-4xl mb-3">🛡</div><p>Адмінів ще немає</p></div>
-          ) : (
-            <div className="space-y-2">
-              {admins.map(a => (
-                <div key={a.id} className="flex items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-gray-800 text-sm truncate">{a.display_name || a.email || a.id}</p>
-                    {a.email && <p className="text-xs text-gray-400 truncate">{a.email}</p>}
+          <Section title="Поточні адміни" aside={!adminsLoading && <span className="adm-caption tnum">{admins.length}</span>} className="mt-8">
+            {adminsLoading ? (
+              <SkeletonRows n={2} h="h-10" />
+            ) : admins.length === 0 ? (
+              <Empty title="Адмінів ще немає" />
+            ) : (
+              <div className="adm-list">
+                {admins.map(a => (
+                  <div key={a.id} className="py-3 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-adm-heading truncate">{a.display_name || a.email || a.id}</p>
+                      {a.email && <p className="adm-caption truncate">{a.email}</p>}
+                    </div>
+                    <button onClick={() => revokeAdmin(a.id)} disabled={acting === a.id}
+                      className="adm-btn adm-btn-sm adm-btn-danger">
+                      {acting === a.id && <Spinner className="w-3.5 h-3.5" />} Зняти права
+                    </button>
                   </div>
-                  <button onClick={() => revokeAdmin(a.id)} disabled={acting === a.id}
-                    className="shrink-0 px-3 py-1.5 border-2 border-red-200 text-red-500 text-xs font-bold rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40">
-                    Зняти права
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </Section>
         </>
       )}
 
-      {/* ── BLOG TAB ───────────────────────────────────────────────────── */}
+      {/* ── BLOG ──────────────────────────────────────────────────────── */}
       {activeTab === 'blog' && (
         <>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-black text-sm uppercase tracking-wide text-gray-700">
-              Статті ({posts.length})
-            </h2>
-            <button onClick={() => { setShowForm(v => !v); setForm(emptyForm()) }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold uppercase tracking-wide transition-all duration-150
-                ${showForm
-                  ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  : 'bg-[#6E9150] text-white hover:bg-[#5e7d42] hover:scale-[1.02] active:scale-[0.98]'}`}>
-              {showForm ? '✕ Скасувати' : '+ Нова стаття'}
-            </button>
-          </div>
+          <PageHead title="Блог"
+            caption={blogLoading ? 'Завантаження…' : <span className="tnum">Статей: {posts.length}</span>}
+            actions={
+              <button onClick={() => { setShowForm(v => !v); setForm(emptyForm()) }}
+                className={`adm-btn ${showForm ? 'adm-btn-quiet' : 'adm-btn-primary'}`}>
+                {showForm ? <><X className="w-4 h-4" /> Скасувати</> : <><Plus className="w-4 h-4" /> Нова стаття</>}
+              </button>
+            } />
 
           {/* Add form */}
           {showForm && (
-            <div className="bg-white border-2 border-forest/20 rounded-2xl p-6 mb-6">
-              <h3 className="font-black text-forest text-sm uppercase tracking-wide mb-5">Нова стаття</h3>
-              <form onSubmit={handleCreatePost} className="space-y-4">
+            <div className="adm-note p-6 mb-8">
+              <h2 className="adm-h2 mb-5">Нова стаття</h2>
+              <form onSubmit={handleCreatePost} className="space-y-5">
 
                 {/* Emoji + Title row */}
                 <div className="flex gap-3">
                   <div className="shrink-0">
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Emoji</label>
+                    <label className="adm-label">Emoji</label>
                     <input value={form.emoji} onChange={e => setForm(f => ({ ...f, emoji: e.target.value }))}
-                      className="w-16 text-center px-2 py-2.5 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-forest" />
+                      className="adm-input w-16 text-center text-lg px-1" />
                   </div>
                   <div className="flex-1">
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Заголовок <span className="text-red-400">*</span></label>
+                    <label className="adm-label">Заголовок <span className="text-adm-red">*</span></label>
                     <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                      placeholder="Заголовок статті..."
-                      className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest transition-colors" />
+                      placeholder="Заголовок статті..." className="adm-input" />
                   </div>
                 </div>
 
                 {/* Quick emoji picks */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Швидкий вибір emoji</label>
-                  <div className="flex flex-wrap gap-1.5">
+                  <span className="adm-label">Швидкий вибір emoji</span>
+                  <div className="flex flex-wrap gap-1">
                     {QUICK_EMOJIS.map(e => (
                       <button key={e} type="button" onClick={() => setForm(f => ({ ...f, emoji: e }))}
-                        className={`w-9 h-9 rounded-lg text-lg flex items-center justify-center transition-all
-                          ${form.emoji === e ? 'bg-forest/10 ring-2 ring-forest scale-110' : 'bg-gray-100 hover:bg-gray-200'}`}>
+                        className={`w-9 h-9 text-lg flex items-center justify-center border transition-colors
+                          ${form.emoji === e ? 'border-adm-ink bg-adm-tint' : 'border-adm-line bg-adm-surface hover:border-adm-ink'}`}>
                         {e}
                       </button>
                     ))}
@@ -679,68 +612,68 @@ export default function AdminPage() {
                 </div>
 
                 {/* Category + Author */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Категорія</label>
+                    <label className="adm-label">Категорія</label>
                     <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                      className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-forest transition-colors">
+                      className="adm-input">
                       {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Автор</label>
+                    <label className="adm-label">Автор</label>
                     <input type="text" value={form.author} onChange={e => setForm(f => ({ ...f, author: e.target.value }))}
-                      className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest transition-colors" />
+                      className="adm-input" />
                   </div>
                 </div>
 
                 {/* Excerpt */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Анотація (для картки)</label>
+                  <label className="adm-label">Анотація (для картки)</label>
                   <textarea value={form.excerpt} onChange={e => setForm(f => ({ ...f, excerpt: e.target.value }))}
                     rows={2} placeholder="Короткий опис для попереднього перегляду..."
-                    className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:border-forest transition-colors" />
+                    className="adm-input resize-none" />
                 </div>
 
                 {/* Content */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Текст статті</label>
+                  <label className="adm-label">Текст статті</label>
                   <textarea value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
                     rows={6} placeholder="Основний текст. Кожен новий рядок — новий абзац."
-                    className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm resize-y focus:outline-none focus:border-forest transition-colors font-mono" />
+                    className="adm-input resize-y font-mono text-sm" />
                 </div>
 
                 {/* Cover photo */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Фото обкладинки</label>
+                  <span className="adm-label">Фото обкладинки</span>
                   {form.cover_image ? (
                     <div className="flex items-center gap-3">
-                      <img src={form.cover_image} alt="обкладинка" className="w-24 h-16 rounded-xl object-cover border border-gray-200" />
+                      <img src={form.cover_image} alt="обкладинка" className="w-24 h-16 object-cover border border-adm-line" />
                       <button type="button" onClick={() => setForm(f => ({ ...f, cover_image: '' }))}
-                        className="text-sm text-red-500 hover:text-red-600 font-semibold">Прибрати фото</button>
+                        className="adm-btn adm-btn-sm adm-btn-danger">Прибрати фото</button>
                     </div>
                   ) : (
-                    <label className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-200 rounded-xl text-sm text-gray-500 cursor-pointer hover:border-gray-300 transition-colors">
+                    <label className="adm-drop">
                       <input type="file" accept="image/*" className="hidden"
                         onChange={e => { const f = e.target.files?.[0]; if (f) uploadCover(f); e.target.value = '' }} />
-                      📷 Завантажити фото
+                      <ImagePlus className="w-4 h-4" /> Завантажити фото
                     </label>
                   )}
-                  <p className="text-xs text-gray-400 mt-1.5">Якщо завантажити фото — воно замінить emoji та градієнт на картці.</p>
+                  <p className="adm-caption mt-1.5">Якщо завантажити фото — воно замінить emoji та градієнт на картці.</p>
                 </div>
 
                 {/* Color preset (fallback when no photo) */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-2">Колір обкладинки <span className="font-normal text-gray-400">(якщо без фото)</span></label>
-                  <div className="flex flex-wrap gap-2">
+                  <span className="adm-label">Колір обкладинки <span className="text-adm-faint">(якщо без фото)</span></span>
+                  <div className="flex flex-wrap gap-1">
                     {COLOR_PRESETS.map(p => {
                       const active = form.gradient_from === p.from && form.gradient_to === p.to
                       return (
                         <button key={p.label} type="button"
                           onClick={() => setForm(f => ({ ...f, gradient_from: p.from, gradient_to: p.to }))}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 text-xs font-semibold transition-all
-                            ${active ? 'border-forest scale-105 shadow-sm' : 'border-gray-200 hover:border-gray-300'}`}>
-                          <span className="w-5 h-5 rounded-full shrink-0"
+                          className={`flex items-center gap-2 h-9 px-3 border text-xs font-semibold transition-colors
+                            ${active ? 'border-adm-ink bg-adm-tint text-adm-heading' : 'border-adm-line bg-adm-surface text-adm-muted hover:border-adm-ink'}`}>
+                          <span className="w-4 h-4 shrink-0 border border-black/10"
                             style={{ background: `linear-gradient(135deg, ${p.from}, ${p.to})` }} />
                           {p.label}
                         </button>
@@ -748,7 +681,7 @@ export default function AdminPage() {
                     })}
                   </div>
                   {/* Preview */}
-                  <div className="mt-2 h-10 rounded-xl flex items-center justify-center text-2xl overflow-hidden"
+                  <div className="mt-2 h-12 border border-adm-line flex items-center justify-center text-2xl overflow-hidden"
                     style={form.cover_image ? undefined : { background: `linear-gradient(135deg, ${form.gradient_from}, ${form.gradient_to})` }}>
                     {form.cover_image
                       ? <img src={form.cover_image} alt="" className="w-full h-full object-cover" />
@@ -760,18 +693,16 @@ export default function AdminPage() {
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input type="checkbox" checked={form.published}
                     onChange={e => setForm(f => ({ ...f, published: e.target.checked }))}
-                    className="w-4 h-4 accent-forest" />
-                  <span className="text-sm font-medium text-gray-700">Опублікувати одразу</span>
+                    className="w-4 h-4" />
+                  <span className="text-sm font-medium">Опублікувати одразу</span>
                 </label>
 
-                <div className="flex justify-end gap-3 pt-2">
-                  <button type="button" onClick={() => setShowForm(false)}
-                    className="px-4 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 text-sm font-semibold hover:border-gray-300 transition-colors">
+                <div className="flex justify-end gap-2 pt-4 border-t border-adm-line">
+                  <button type="button" onClick={() => setShowForm(false)} className="adm-btn adm-btn-quiet">
                     Скасувати
                   </button>
-                  <button type="submit" disabled={formSaving}
-                    className="px-6 py-2.5 rounded-xl bg-[#6E9150] text-white font-black text-sm uppercase tracking-wide hover:bg-[#5e7d42] transition-colors disabled:opacity-50 flex items-center gap-2">
-                    {formSaving && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
+                  <button type="submit" disabled={formSaving} className="adm-btn adm-btn-primary">
+                    {formSaving && <Spinner />}
                     {formSaving ? 'Збереження...' : 'Опублікувати'}
                   </button>
                 </div>
@@ -781,228 +712,177 @@ export default function AdminPage() {
 
           {/* Posts list */}
           {blogLoading ? (
-            <div className="space-y-3">
-              {[0,1,2].map(i => (
-                <div key={i} className="bg-white rounded-2xl border border-gray-200 p-4 animate-pulse">
-                  <div className="flex gap-3 items-center">
-                    <div className="w-10 h-10 bg-gray-200 rounded-xl" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 bg-gray-200 rounded w-1/2" />
-                      <div className="h-3 bg-gray-200 rounded w-1/4" />
+            <SkeletonRows n={3} h="h-12" />
+          ) : posts.length === 0 ? (
+            <Empty title="Статей ще немає" hint="Додайте першу кнопкою «Нова стаття»." />
+          ) : (
+            <div className="adm-list">
+              {posts.map(p => (
+                <div key={p.id} className={`py-3 flex items-center gap-4 ${p.published ? '' : 'adm-hatch'}`}>
+                  {/* Cover preview */}
+                  <div className="adm-thumb w-12 h-12 text-2xl"
+                    style={p.cover_image ? undefined : { background: `linear-gradient(135deg, ${p.gradient_from}, ${p.gradient_to})` }}>
+                    {p.cover_image
+                      ? <img src={p.cover_image} alt="" className="w-full h-full object-cover" />
+                      : p.emoji}
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      {p.is_featured && <span className="adm-badge adm-badge-ink"><Star className="w-3 h-3 fill-current" /> Головна</span>}
+                      {!p.published && <span className="adm-badge adm-badge-hatch">Прихована</span>}
+                      <span className="adm-badge">{p.category}</span>
                     </div>
+                    <p className="font-semibold text-adm-heading truncate">{p.title}</p>
+                    <p className="adm-caption tnum mt-0.5">
+                      {p.author} · {fmtDate(p.created_at)} · {p.views} перегл.
+                    </p>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => featurePost(p.id)} title={p.is_featured ? 'Головна стаття' : 'Зробити головною'}
+                      aria-label={p.is_featured ? 'Головна стаття' : 'Зробити головною'}
+                      className={`adm-icon ${p.is_featured ? 'adm-icon-on' : ''}`}>
+                      <Star className={`w-4 h-4 ${p.is_featured ? 'fill-current' : ''}`} />
+                    </button>
+                    <a href={`/blog/${p.id}`} target="_blank" rel="noopener noreferrer"
+                      className="adm-icon" title="Переглянути" aria-label="Переглянути">
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                    <button onClick={() => togglePublish(p)} title={p.published ? 'Приховати' : 'Опублікувати'}
+                      aria-label={p.published ? 'Приховати' : 'Опублікувати'}
+                      className={`adm-icon ${p.published ? 'adm-icon-on' : ''}`}>
+                      {p.published ? <Check className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                    </button>
+                    {confirmDelete === p.id ? (
+                      <span className="ml-1"><Confirm question="Видалити?" onYes={() => deletePost(p.id)} onNo={() => setConfirmDelete(null)} /></span>
+                    ) : (
+                      <button onClick={() => setConfirmDelete(p.id)} title="Видалити" aria-label="Видалити"
+                        className="adm-icon adm-icon-danger">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
-            </div>
-          ) : posts.length === 0 ? (
-            <div className="text-center py-16 text-gray-400">
-              <div className="text-4xl mb-3">📝</div>
-              <p>Статей ще немає. Додайте першу!</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {posts.map(p => {
-                const catStyle = CATEGORY_STYLE[p.category] ?? { bg: 'bg-gray-100', text: 'text-gray-600' }
-                return (
-                  <div key={p.id} className={`bg-white border rounded-2xl p-4 transition-all ${p.is_featured ? 'border-amber-300 bg-amber-50/30' : 'border-gray-200'}`}>
-                    <div className="flex items-center gap-4">
-                      {/* Cover preview */}
-                      <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 overflow-hidden"
-                        style={p.cover_image ? undefined : { background: `linear-gradient(135deg, ${p.gradient_from}, ${p.gradient_to})` }}>
-                        {p.cover_image
-                          ? <img src={p.cover_image} alt="" className="w-full h-full object-cover" />
-                          : p.emoji}
-                      </div>
-
-                      {/* Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          {p.is_featured && (
-                            <span className="text-[10px] font-black bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full uppercase">⭐ Головна</span>
-                          )}
-                          {!p.published && (
-                            <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full uppercase">Прихована</span>
-                          )}
-                          <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${catStyle.bg} ${catStyle.text}`}>{p.category}</span>
-                        </div>
-                        <p className="font-semibold text-gray-800 text-sm leading-snug truncate">{p.title}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">
-                          {p.author} · {new Date(p.created_at).toLocaleDateString('uk-UA')}
-                          <span className="ml-2 inline-flex items-center gap-0.5">👁 {p.views}</span>
-                        </p>
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex items-center gap-2 shrink-0">
-                        {/* Feature */}
-                        <button onClick={() => featurePost(p.id)} title={p.is_featured ? 'Головна стаття' : 'Зробити головною'}
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-110 active:scale-95 text-sm
-                            ${p.is_featured ? 'bg-amber-100 text-amber-600' : 'bg-gray-100 text-gray-400 hover:bg-amber-50 hover:text-amber-500'}`}>
-                          ⭐
-                        </button>
-                        {/* View */}
-                        <a href={`/blog/${p.id}`} target="_blank" rel="noopener noreferrer"
-                          className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-card-blue hover:text-navy transition-all hover:scale-110 text-sm"
-                          title="Переглянути">
-                          👁
-                        </a>
-                        {/* Publish toggle */}
-                        <button onClick={() => togglePublish(p)} title={p.published ? 'Приховати' : 'Опублікувати'}
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-110 active:scale-95 text-sm
-                            ${p.published ? 'bg-card-green text-forest' : 'bg-gray-100 text-gray-400 hover:bg-card-green hover:text-forest'}`}>
-                          {p.published ? '✓' : '○'}
-                        </button>
-                        {/* Delete */}
-                        {confirmDelete === p.id ? (
-                          <div className="flex items-center gap-1">
-                            <button onClick={() => deletePost(p.id)}
-                              className="px-2.5 py-1.5 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 transition-colors">
-                              Так
-                            </button>
-                            <button onClick={() => setConfirmDelete(null)}
-                              className="px-2.5 py-1.5 bg-gray-100 text-gray-600 text-xs font-bold rounded-lg hover:bg-gray-200 transition-colors">
-                              Ні
-                            </button>
-                          </div>
-                        ) : (
-                          <button onClick={() => setConfirmDelete(p.id)} title="Видалити"
-                            className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all hover:scale-110 active:scale-95 text-sm">
-                            🗑
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
             </div>
           )}
         </>
       )}
 
-      {/* ── NEWSLETTER TAB ─────────────────────────────────────────────── */}
+      {/* ── NEWSLETTER ────────────────────────────────────────────────── */}
       {activeTab === 'newsletter' && (
         <>
+          <PageHead title="Розсилка" caption="Щотижневий лист підписникам: розклад, тема, аудиторія та вміст." />
+
           {nlLoading ? (
-            <div className="flex items-center justify-center py-20">
-              <div className="w-8 h-8 border-4 border-forest border-t-transparent rounded-full animate-spin" />
-            </div>
+            <div className="py-20 flex justify-center text-adm-ink"><Spinner className="w-7 h-7" /></div>
           ) : nlError || !nl ? (
-            <div className="text-center py-16 text-gray-500">
-              <div className="text-4xl mb-3">⚠️</div>
-              <p className="font-semibold">Не вдалось завантажити розсилку</p>
-              <p className="text-sm text-gray-400 mt-1">Переконайтесь, що виконано міграцію <code>017_newsletter.sql</code> у Supabase.</p>
-              <button onClick={loadNewsletter}
-                className="mt-4 px-5 py-2.5 rounded-xl bg-[#6E9150] text-white font-bold text-sm hover:bg-[#5e7d42] transition-colors">
-                Спробувати ще раз
-              </button>
+            <div className="adm-alert">
+              <p className="text-base font-bold">Не вдалось завантажити розсилку</p>
+              <p className="text-sm text-adm-muted mt-1">Переконайтесь, що виконано міграцію <code>017_newsletter.sql</code> у Supabase.</p>
+              <button onClick={loadNewsletter} className="adm-btn adm-btn-ghost mt-4">Спробувати ще раз</button>
             </div>
           ) : (
-            <div className="grid lg:grid-cols-2 gap-6 items-start">
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 items-start">
 
               {/* Editor */}
-              <div className="space-y-6">
+              <div className="space-y-8">
                 {/* Schedule */}
-                <section className="bg-white border-2 border-forest/20 rounded-2xl p-6">
-                  <h2 className="font-black text-forest text-sm uppercase tracking-wide mb-4">Розклад</h2>
-                  <label className="flex items-center gap-3 cursor-pointer mb-4">
+                <Section title="Розклад">
+                  <label className="flex items-center gap-3 cursor-pointer">
                     <input type="checkbox" checked={nl.enabled}
                       onChange={e => patchNl({ enabled: e.target.checked })}
-                      className="w-4 h-4 accent-forest" />
-                    <span className="text-sm font-medium text-gray-700">Увімкнути щотижневу автоматичну розсилку</span>
+                      className="w-4 h-4" />
+                    <span className="text-sm font-medium">Увімкнути щотижневу автоматичну розсилку</span>
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-500 mb-1.5">День тижня</label>
+                      <label className="adm-label">День тижня</label>
                       <select value={nl.send_dow} onChange={e => patchNl({ send_dow: Number(e.target.value) })}
-                        className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-forest">
+                        className="adm-input">
                         {DOW_UK.map((d, i) => <option key={i} value={i}>{d}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-500 mb-1.5">Час (UTC)</label>
+                      <label className="adm-label">Час (UTC)</label>
                       <select value={nl.send_hour} onChange={e => patchNl({ send_hour: Number(e.target.value) })}
-                        className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-forest">
+                        className="adm-input tnum">
                         {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
                       </select>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p className="adm-caption">
                     Київ — це UTC+2/+3. Напр. 07:00 UTC ≈ 09:00–10:00 за Києвом.
-                    {nl.last_sent_at && <> · Востаннє: {new Date(nl.last_sent_at).toLocaleString('uk-UA')}</>}
+                    {nl.last_sent_at && <> · Востаннє: <span className="tnum">{new Date(nl.last_sent_at).toLocaleString('uk-UA')}</span></>}
                   </p>
-                </section>
+                </Section>
 
                 {/* Meta */}
-                <section className="bg-white border-2 border-forest/20 rounded-2xl p-6 space-y-4">
+                <Section title="Лист">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Тема листа</label>
+                    <label className="adm-label">Тема листа</label>
                     <input type="text" value={nl.subject} onChange={e => patchNl({ subject: e.target.value })}
-                      className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest" />
+                      className="adm-input" />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Кому</label>
+                    <label className="adm-label">Кому</label>
                     <select value={nl.audience} onChange={e => patchNl({ audience: e.target.value as 'all' | 'premium' })}
-                      className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-forest">
+                      className="adm-input">
                       <option value="all">Усім користувачам</option>
                       <option value="premium">Лише Преміум</option>
                     </select>
                   </div>
-                </section>
+                </Section>
 
                 {/* Blocks */}
-                <section className="bg-white border-2 border-forest/20 rounded-2xl p-6">
-                  <h2 className="font-black text-forest text-sm uppercase tracking-wide mb-4">Вміст листа</h2>
-                  <div className="space-y-3">
+                <Section title="Вміст листа" aside={<span className="adm-caption tnum">Блоків: {nl.blocks.length}</span>}>
+                  <div className="space-y-2">
                     {nl.blocks.map((b, i) => (
-                      <div key={i} className="border-2 border-gray-100 rounded-xl p-3">
+                      <div key={i} className="border border-adm-line bg-adm-surface p-3">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-gray-400">
-                            {b.type === 'heading' ? 'Заголовок' : b.type === 'text' ? 'Текст' : b.type === 'image' ? 'Фото' : 'Кнопка'}
+                          <span className="adm-eyebrow">
+                            <span className="tnum">{i + 1}</span> · {b.type === 'heading' ? 'Заголовок' : b.type === 'text' ? 'Текст' : b.type === 'image' ? 'Фото' : 'Кнопка'}
                           </span>
                           <div className="flex items-center gap-1">
                             <button type="button" onClick={() => moveBlock(i, -1)} disabled={i === 0}
-                              className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 disabled:opacity-30 text-xs">↑</button>
+                              aria-label="Вище" className="adm-icon w-8 h-8"><ArrowUp className="w-3.5 h-3.5" /></button>
                             <button type="button" onClick={() => moveBlock(i, 1)} disabled={i === nl.blocks.length - 1}
-                              className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 disabled:opacity-30 text-xs">↓</button>
+                              aria-label="Нижче" className="adm-icon w-8 h-8"><ArrowDown className="w-3.5 h-3.5" /></button>
                             <button type="button" onClick={() => removeBlock(i)}
-                              className="w-7 h-7 rounded-lg bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500 text-xs">🗑</button>
+                              aria-label="Видалити блок" className="adm-icon adm-icon-danger w-8 h-8"><Trash2 className="w-3.5 h-3.5" /></button>
                           </div>
                         </div>
 
                         {b.type === 'heading' && (
                           <input type="text" value={b.text ?? ''} onChange={e => setBlock(i, { text: e.target.value })}
-                            placeholder="Текст заголовка"
-                            className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg text-sm font-bold focus:outline-none focus:border-forest" />
+                            placeholder="Текст заголовка" className="adm-input font-bold" />
                         )}
                         {b.type === 'text' && (
                           <textarea value={b.text ?? ''} onChange={e => setBlock(i, { text: e.target.value })}
                             rows={3} placeholder="Абзац тексту. Новий рядок — новий рядок у листі."
-                            className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg text-sm resize-y focus:outline-none focus:border-forest" />
+                            className="adm-input resize-y" />
                         )}
                         {b.type === 'image' && (
                           <div className="space-y-2">
-                            {b.url && <img src={b.url} alt="" className="w-full max-h-48 object-cover rounded-lg border border-gray-200" />}
-                            <div className="flex gap-2">
-                              <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-gray-200 rounded-lg text-xs text-gray-500 cursor-pointer hover:border-gray-300">
-                                <input type="file" accept="image/*" className="hidden"
-                                  onChange={e => { const f = e.target.files?.[0]; if (f) uploadBlockImage(i, f); e.target.value = '' }} />
-                                📷 {b.url ? 'Замінити фото' : 'Завантажити фото'}
-                              </label>
-                            </div>
+                            {b.url && <img src={b.url} alt="" className="w-full max-h-48 object-cover border border-adm-line" />}
+                            <label className="adm-drop min-h-11 text-[13px]">
+                              <input type="file" accept="image/*" className="hidden"
+                                onChange={e => { const f = e.target.files?.[0]; if (f) uploadBlockImage(i, f); e.target.value = '' }} />
+                              <ImagePlus className="w-4 h-4" /> {b.url ? 'Замінити фото' : 'Завантажити фото'}
+                            </label>
                             <input type="text" value={b.url ?? ''} onChange={e => setBlock(i, { url: e.target.value })}
-                              placeholder="або вставте URL зображення"
-                              className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg text-xs focus:outline-none focus:border-forest" />
+                              placeholder="або вставте URL зображення" className="adm-input text-[13px]" />
                           </div>
                         )}
                         {b.type === 'button' && (
                           <div className="grid grid-cols-2 gap-2">
                             <input type="text" value={b.label ?? ''} onChange={e => setBlock(i, { label: e.target.value })}
-                              placeholder="Напис на кнопці"
-                              className="px-3 py-2 border-2 border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
+                              placeholder="Напис на кнопці" className="adm-input" />
                             <input type="text" value={b.url ?? ''} onChange={e => setBlock(i, { url: e.target.value })}
-                              placeholder="Посилання (https://…)"
-                              className="px-3 py-2 border-2 border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
+                              placeholder="Посилання (https://…)" className="adm-input" />
                           </div>
                         )}
                       </div>
@@ -1010,52 +890,48 @@ export default function AdminPage() {
                   </div>
 
                   {/* Add block buttons */}
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    {([['heading', '+ Заголовок'], ['text', '+ Текст'], ['image', '+ Фото'], ['button', '+ Кнопка']] as [BlockType, string][]).map(([t, label]) => (
-                      <button key={t} type="button" onClick={() => addBlock(t)}
-                        className="px-3 py-1.5 rounded-lg bg-forest/10 text-forest text-xs font-bold hover:bg-forest/20 transition-colors">
-                        {label}
+                  <div className="flex flex-wrap gap-1">
+                    {([['heading', 'Заголовок'], ['text', 'Текст'], ['image', 'Фото'], ['button', 'Кнопка']] as [BlockType, string][]).map(([t, label]) => (
+                      <button key={t} type="button" onClick={() => addBlock(t)} className="adm-btn adm-btn-sm adm-btn-quiet">
+                        <Plus className="w-3.5 h-3.5" /> {label}
                       </button>
                     ))}
                   </div>
-                </section>
+                </Section>
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <button onClick={saveNewsletter} disabled={nlSaving}
-                    className="px-6 py-2.5 rounded-xl bg-[#6E9150] text-white font-black text-sm uppercase tracking-wide hover:bg-[#5e7d42] transition-colors disabled:opacity-50">
-                    {nlSaving ? 'Збереження…' : 'Зберегти'}
-                  </button>
-                  <button onClick={sendNewsletterTest} disabled={nlTesting || nl.blocks.length === 0}
-                    className="px-5 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 font-bold text-sm uppercase tracking-wide hover:border-gray-300 transition-colors disabled:opacity-40">
-                    {nlTesting ? 'Надсилання…' : '✉️ Тест собі'}
-                  </button>
-                  {!nlConfirmSend ? (
-                    <button onClick={() => setNlConfirmSend(true)} disabled={nl.blocks.length === 0}
-                      className="px-6 py-2.5 rounded-xl border-2 border-[#6E9150] text-[#6E9150] font-black text-sm uppercase tracking-wide hover:bg-[#6E9150]/10 transition-colors disabled:opacity-40">
-                      ✉️ Надіслати зараз
+                <Section>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={saveNewsletter} disabled={nlSaving} className="adm-btn adm-btn-primary">
+                      {nlSaving && <Spinner />}{nlSaving ? 'Збереження…' : 'Зберегти'}
                     </button>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-gray-600">Надіслати {nl.audience === 'premium' ? 'Преміум' : 'усім'} зараз?</span>
-                      <button onClick={sendNewsletterNow} disabled={nlSending}
-                        className="px-4 py-2 rounded-xl bg-[#6E9150] text-white font-bold text-sm hover:bg-[#5e7d42] disabled:opacity-60">
-                        {nlSending ? 'Надсилання…' : 'Так'}
+                    <button onClick={sendNewsletterTest} disabled={nlTesting || nl.blocks.length === 0} className="adm-btn adm-btn-quiet">
+                      {nlTesting ? 'Надсилання…' : 'Тест собі'}
+                    </button>
+                    {!nlConfirmSend ? (
+                      <button onClick={() => setNlConfirmSend(true)} disabled={nl.blocks.length === 0} className="adm-btn adm-btn-ghost">
+                        Надіслати зараз
                       </button>
-                      <button onClick={() => setNlConfirmSend(false)} disabled={nlSending}
-                        className="px-4 py-2 rounded-xl bg-white border-2 border-gray-200 text-gray-500 font-semibold text-sm hover:border-gray-300">
-                        Ні
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs text-gray-400">«Зберегти» не надсилає лист — лише записує розклад і вміст. «Надіслати зараз» ігнорує розклад.</p>
+                    ) : (
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold">Надіслати {nl.audience === 'premium' ? 'Преміум' : 'усім'} зараз?</span>
+                        <button onClick={sendNewsletterNow} disabled={nlSending} className="adm-btn adm-btn-sm adm-btn-primary">
+                          {nlSending ? 'Надсилання…' : 'Так'}
+                        </button>
+                        <button onClick={() => setNlConfirmSend(false)} disabled={nlSending} className="adm-btn adm-btn-sm adm-btn-quiet">
+                          Ні
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                  <p className="adm-caption">«Зберегти» не надсилає лист — лише записує розклад і вміст. «Надіслати зараз» ігнорує розклад.</p>
+                </Section>
               </div>
 
               {/* Live preview */}
-              <div className="lg:sticky lg:top-6">
-                <p className="text-xs font-black uppercase tracking-wider text-gray-400 mb-2">Попередній перегляд</p>
-                <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm">
+              <div className="lg:sticky lg:top-[125px]">
+                <p className="adm-eyebrow mb-2">Попередній перегляд</p>
+                <div className="overflow-hidden border border-adm-line">
                   <div className="bg-forest py-5 text-center">
                     <span className="text-white font-black tracking-[2px] text-lg">🌱 ВИРОСТЕ</span>
                   </div>
@@ -1082,6 +958,21 @@ export default function AdminPage() {
           )}
         </>
       )}
+
+      {/* ── SHOP ──────────────────────────────────────────────────────── */}
+      {activeTab === 'shop_products' && <AdminShopProducts />}
+      {activeTab === 'shop_orders' && <AdminShopOrders />}
+      {activeTab === 'shop_showcase' && <AdminShowcase />}
+    </AdminShell>
+  )
+}
+
+/** Label / value pair in a nursery's contact list. */
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3 min-w-0">
+      <dt className="w-24 shrink-0 text-adm-faint">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
     </div>
   )
 }

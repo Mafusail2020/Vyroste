@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 const NAV_LINKS = [
   { to: '/calendar', label: 'Регіональний календар' },
   { to: '/map',      label: 'Мапа розсадників' },
+  { to: '/shop',     label: 'Магазин' },
   { to: '/knowledge',label: 'База знань' },
   { to: '/blog',     label: 'Блог' },
   { to: '/agronom',  label: 'AI Агроном' },

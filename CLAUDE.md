@@ -60,7 +60,18 @@ fix(scope): short description
 chore: short description
 ```
 
-Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `infra`
+Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `shop`, `infra`
+
+## Feature Workflow
+
+For every new feature or slice:
+
+1. **Plan first** — write out everything that will be added (DB, API, UI, files) plus open
+   questions/objections. Ask, don't guess. Write no code yet.
+2. **Wait for explicit approval** of the plan (and answers to the questions).
+3. **Separate branch** — only after approval, branch off `main` (`feat/slice-N-<name>`) and
+   work there, one commit per workstream.
+4. **Finish with a PR** into `main`; update the Slice Progress section below in the same PR.
 
 ## Slice Progress
 
@@ -225,3 +236,53 @@ Scopes: `ui`, `db`, `api`, `auth`, `calendar`, `map`, `infra`
     `build` script now ends with `node scripts/prerender.mjs` (self-skips if puppeteer absent).
   - Manual: run migration `019`; `npm install` (puppeteer); set `VITE_SITE_URL` + `VITE_API_URL`
     at build; add a 1200×630 `frontend/public/og-default.png`.
+- [x] Slice 22 — Магазин (single-seller shop: we are the only seller)
+  - Migration: `backend/migrations/020_shop.sql` (shop_categories [seeded], shop_products,
+    shop_orders, shop_order_items, shop_stock_alerts). Order `status` pending → shipping → done
+    (or cancelled); `payment_status` unpaid|paid — unpaid = abandoned checkout.
+  - **Supabase Storage**: create a public bucket `shop-images` (product photos).
+  - Migration `021_shop_taste.sql`: optional `taste` JSONB on shop_products
+    (sweet/salty/sour/spicy/bitter, each 1..5). Admin sets it in the product form; the product
+    page shows a «Смак» section (emoji scales) only for the tastes that are set.
+  - Migration `022_shop_variants.sql`: Rozetka-style variants = linked products.
+    `shop_variant_groups` (attribute, e.g. «Обʼєм») + `shop_products.variant_group/variant_label`.
+    Each variant is a normal product (own price/stock/photos), so cart/orders are unchanged
+    (line titles become «Назва (1 л)»). Catalog collapses a group into one tile (cheapest
+    in-stock variant, «від X ₴»; filters match single variants; collapse/sort/paging in Python).
+    Product page: variant buttons linking to sibling pages. Admin: group/attribute/label
+    fields + «Створити варіант» (hidden copy in the same group).
+  - «Обране» (favourites): product ids in localStorage (`FavoritesContext`, works for guests,
+    no DB). Heart toggle on tiles + product page (`FavoriteButton`), «Обране» header button and
+    `/shop/favorites` page (fetches by ids in batches of 60, prunes deleted/unpublished ids).
+  - Migration `023_shop_showcase.sql`: «Вітрина» — curated product rows above the shop search
+    (`shop_showcase_sections` ordered/visible + `shop_showcase_items` ordered product ids; seeded
+    with 7 rows). Public `GET /api/shop/showcase` (visible, non-empty, tiles collapsed by variant
+    group; [] before the migration). Admin tab «🏷 Вітрина»: add/rename/hide/reorder/delete rows,
+    search-and-add/reorder/remove products. Rows show only on the shop start view (no filters).
+  - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
+    `--dry-run` to preview, `--remove` to delete all demo data before launch).
+  - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;
+    new-order alerts go to every `is_admin` user). Contract types: `frontend/src/lib/shopTypes.ts`.
+  - Public `app/shop.py` (`/api/shop/...`): categories, facets, filtered/sorted/paged products,
+    product detail (+related, views), back-in-stock subscribe, guest-friendly cart checkout
+    (re-priced server-side) → WayForPay with orderReference `shop_<order_id>`, buyer orders.
+    The shared `/api/payments/webhook` routes `shop_` refs to `handle_shop_payment` — never
+    to the Premium branch. Card payment only; delivery Нова Пошта / Укрпошта at carrier rates;
+    stock is an in/out toggle (no quantities).
+  - Admin `app/shop_admin.py` (`/api/shop/admin/...`, router-level `require_admin`): product CRUD
+    + photo upload, orders list (paid only / done hidden by default) + counts + status/ТТН/note
+    update (moving to `shipping` emails the buyer; re-stocking emails subscribers).
+  - UI follows Rozetka design (white page, `shop-*` palette tokens in `index.css`, flat tiles
+    split by 1px lines, collapsible filter sections, grid-density toggle): `/shop` (URL-synced filters),
+    `/shop/:id`, `/shop/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
+    (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин». Basket button (`ShopCartButton`) lives only on shop
+    pages — never in the global header. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
+- [x] Slice 23 — Admin panel UI overhaul (UI only — no API/feature changes)
+  - Layout mirrors the shop page: `AdminShell` (`components/admin/ui.tsx`) = sticky left sidebar
+    grouped Модерація / Контент / Магазин / Доступ (horizontal tab strip < lg) + content column.
+    `/admin/knowledge` uses the same shell; its sidebar links back via `navigate('/admin', { state: { tab } })`.
+  - Look follows Tenet's «paper» palette: `adm-*` colour tokens + `.adm-*` component classes
+    (`@layer components` in `index.css`) — square corners, 1px rules, outline buttons with one hover
+    colour, outline badges, hatched texture for hidden/draft/unpaid. Shared primitives in `ui.tsx`:
+    PageHead, Section, Stat, Empty, Confirm, Toggle, SkeletonRows, Spinner, AdminGate.
+  - Newsletter preview keeps the real email look (green brand), since it previews the sent email.

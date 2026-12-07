@@ -275,7 +275,6 @@ function FeatureCards() {
 
 // ─── Feature Detail Sections ──────────────────────────────────────────────────
 interface DetailSectionProps {
-  tag: string
   title: string
   desc: string
   to: string
@@ -292,7 +291,7 @@ interface DetailSectionProps {
 }
 
 function DetailSection({
-  tag, title, desc, to, ctaLabel, imageSide, imageBg, imageEmoji, imageSrc, decor,
+  title, desc, to, ctaLabel, imageSide, imageBg, imageEmoji, imageSrc, decor,
   sectionBg, btnBg, btnShadow, splitWhite = false,
 }: DetailSectionProps) {
   // Scroll animations: text from left/right, image from opposite side
@@ -326,22 +325,16 @@ function DetailSection({
 
   const textContent = (
     <>
-      <span
-        className="inline-block text-[11px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-5 w-fit"
-        style={{ background: 'rgba(0,0,0,0.06)', color: '#555' }}
-      >
-        {tag}
-      </span>
       <h2
         className="font-black uppercase leading-tight mb-4 text-gray-900"
         style={{ fontSize: 'clamp(26px, 3.5vw, 44px)', letterSpacing: '-1px' }}
       >
         {title}
       </h2>
-      <p className="text-gray-500 text-base leading-relaxed mb-7 max-w-[400px]">{desc}</p>
+      <p className="text-gray-500 text-base leading-relaxed mb-7 max-w-[400px] mx-auto">{desc}</p>
       <Link
         to={to}
-        className="inline-flex items-center gap-2 text-white text-sm font-bold px-6 py-3 rounded-lg transition-all duration-300 hover:scale-[1.03] hover:brightness-90 self-start shadow-md"
+        className="inline-flex items-center gap-2 text-white text-sm font-bold px-6 py-3 rounded-lg transition-all duration-300 hover:scale-[1.03] hover:brightness-90 self-center shadow-md"
         style={{ background: btnBg, boxShadow: btnShadow }}
       >
         {ctaLabel}
@@ -368,7 +361,7 @@ function DetailSection({
   const textCol = (
     <div
       ref={textRef}
-      className="flex flex-col justify-center py-14"
+      className="flex flex-col justify-center items-center text-center py-14"
       style={{
         ...slide(textIn, textDx),
         paddingLeft:  imageSide === 'right' ? heroAlignPl : '2.5rem',
@@ -418,7 +411,6 @@ function FeatureDetails() {
   return (
     <>
       <DetailSection
-        tag="Планування"
         title="Регіональний календар"
         desc="Персональний план на весь рік: точні дати посіву, пересадки та збору врожаю для вашої конкретної місцевості. Накладіть місячні фази — і знайте ідеальний день для кожної дії."
         to="/calendar"
@@ -428,7 +420,7 @@ function FeatureDetails() {
         imageEmoji="📅"
         imageSrc={calendarPhoto}
         decor={
-          <span className="hidden lg:block absolute top-[42%] left-0 -ml-40 z-20 pointer-events-none select-none">
+          <span className="hidden lg:block absolute top-[42%] left-0 -ml-24 z-20 pointer-events-none select-none">
             <img src={arrowWithCircle} alt="" aria-hidden="true" className="doodle-draw doodle-outline w-44"
               style={{ '--rot': '0deg' } as React.CSSProperties} />
           </span>
@@ -439,7 +431,6 @@ function FeatureDetails() {
         splitWhite={true}
       />
       <DetailSection
-        tag="Де купити"
         title="Мапа розсадників"
         desc="Інтерактивна карта перевірених розсадників по всій Україні. Фільтруйте за регіоном та культурою, прокладайте маршрут прямо з браузера. Знаходьте якісну розсаду поруч."
         to="/map"
@@ -460,7 +451,6 @@ function FeatureDetails() {
         splitWhite={false}
       />
       <DetailSection
-        tag="Знання"
         title="База знань"
         desc="Практичні гіди від агрономів: як правильно мульчувати, коли підживлювати, що зробити для рекордного врожаю. Написано зрозуміло — для тих, хто росте разом зі своїм городом."
         to="/knowledge"
