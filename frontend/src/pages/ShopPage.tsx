@@ -10,11 +10,12 @@ import ProductCard from '../components/shop/ProductCard'
 import ShopCartButton from '../components/shop/ShopCartButton'
 import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
 import ShowcaseRows from '../components/shop/ShowcaseRows'
+import SearchBox from '../components/shop/SearchBox'
 import {
   getCategories, getFacets, getProducts, SHOP_SORTS,
-  type ProductQuery, type ShopFacets, type ShopSort,
+  type LiveFacets, type ProductQuery, type ShopFacets, type ShopSort,
 } from '../lib/shop'
-import { formatUAH, type ShopCategory, type ShopProduct } from '../lib/shopTypes'
+import { SHOP_UNITS, formatUAH, type ShopCategory, type ShopProduct } from '../lib/shopTypes'
 
 const PER_PAGE = 24
 const GRID_KEY = 'vyroste.shop.grid'
@@ -42,6 +43,7 @@ function readQuery(sp: URLSearchParams): ProductQuery {
     price_min: num(sp.get('min')),
     price_max: num(sp.get('max')),
     tags: (sp.get('tags') ?? '').split(',').filter(Boolean),
+    units: (sp.get('units') ?? '').split(',').filter(Boolean),
     in_stock: sp.get('stock') === '1',
     sort: sort && sort in SHOP_SORTS ? (sort as ShopSort) : 'new',
   }
@@ -76,8 +78,10 @@ export default function ShopPage() {
   // Results are tagged with the request they answer; `loading` is derived.
   const requestKey = `${queryKey}#${reloadKey}`
   const [result, setResult] = useState<{
-    key: string; items: ShopProduct[]; total: number; page: number; error: boolean
+    key: string; items: ShopProduct[]; total: number; page: number; error: boolean; facets?: LiveFacets
   } | null>(null)
+  // Live counts stay from the previous result while the next one loads (no flicker).
+  const live = result?.facets ?? null
   const loading = result?.key !== requestKey
   const items = loading ? [] : result.items
   const total = loading ? 0 : result.total
@@ -101,7 +105,7 @@ export default function ShopPage() {
     let cancelled = false
     const key = requestKey
     getProducts({ ...readQuery(new URLSearchParams(key.split('#')[0])), page: 1, per_page: PER_PAGE })
-      .then(res => { if (!cancelled) setResult({ key, items: res.items, total: res.total, page: 1, error: false }) })
+      .then(res => { if (!cancelled) setResult({ key, items: res.items, total: res.total, page: 1, error: false, facets: res.facets }) })
       .catch(() => { if (!cancelled) setResult({ key, items: [], total: 0, page: 1, error: true }) })
     return () => { cancelled = true }
   }, [requestKey])
@@ -137,6 +141,12 @@ export default function ShopPage() {
     if (closeDrawer) setDrawerOpen(false)
   }
 
+  function toggleUnit(unit: string) {
+    const units = query.units ?? []
+    const next = units.includes(unit) ? units.filter(u => u !== unit) : [...units, unit]
+    update({ units: next.join(',') })
+  }
+
   function toggleTag(tag: string) {
     const tags = query.tags ?? []
     const next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
@@ -155,6 +165,7 @@ export default function ShopPage() {
     chips.push({ label: `${from} ${to}`.trim(), clear: () => update({ min: undefined, max: undefined }) })
   }
   for (const t of query.tags ?? []) chips.push({ label: t, clear: () => toggleTag(t) })
+  for (const u of query.units ?? []) chips.push({ label: u, clear: () => toggleUnit(u) })
   if (query.in_stock) chips.push({ label: 'Є в наявності', clear: () => update({ stock: undefined }) })
 
   const resetAll = () => { setSp(new URLSearchParams(query.sort !== 'new' ? { sort: query.sort! } : {})); setDrawerOpen(false) }
@@ -168,6 +179,8 @@ export default function ShopPage() {
       onPrice={(min, max) => update({ min, max }, false)}   // auto-applies while typing: keep drawer open
       onToggleTag={toggleTag}
       onInStock={v => update({ stock: v ? '1' : undefined })}
+      live={live}
+      onToggleUnit={toggleUnit}
     />
   )
 
@@ -188,26 +201,8 @@ export default function ShopPage() {
 
         {/* Search (button inline on the right) + cart */}
         <div className="pt-6 flex gap-3">
-          {/* Input and button share one border: the button is the field's right end. */}
-          <form
-            onSubmit={e => { e.preventDefault(); update({ q: search.trim() || undefined }) }}
-            className="flex-1 flex h-12 rounded-lg border border-shop-line bg-white overflow-hidden focus-within:border-shop-green transition-colors"
-            role="search"
-          >
-            <label className="relative flex-1 min-w-0">
-              <span className="sr-only">Пошук товарів</span>
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-shop-muted pointer-events-none" />
-              <input
-                type="search" value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Я шукаю…"
-                className="w-full h-full pl-12 pr-4 bg-transparent text-base outline-none"
-              />
-            </label>
-            <button type="submit"
-              className="shrink-0 px-7 bg-shop-green text-white text-base hover:bg-shop-green-dark transition-colors">
-              Знайти
-            </button>
-          </form>
+          {/* Search with live suggestions; the button is the field's right end. */}
+          <SearchBox value={search} onChange={setSearch} onSearch={text => update({ q: text || undefined })} />
           <ShopFavoritesButton />
           <ShopCartButton />
         </div>
@@ -335,12 +330,21 @@ interface FiltersProps {
   onPrice: (min: string | undefined, max: string | undefined) => void
   onToggleTag: (tag: string) => void
   onInStock: (v: boolean) => void
+  /** Live counts for the current filters (null until the first result). */
+  live: LiveFacets | null
+  onToggleUnit: (unit: string) => void
 }
 
-function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggleTag, onInStock }: FiltersProps) {
+function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggleTag, onInStock, live, onToggleUnit }: FiltersProps) {
   const [treeOpen, setTreeOpen] = useState(true)
-  // Like Rozetka: only categories that have goods (plus the selected one).
+  // Categories that have any goods at all (plus the selected one); live count per filters.
   const visible = categories.filter(c => (c.product_count ?? 0) > 0 || c.slug === query.category)
+  // Missing from live counts = 0 matches; before the first result use the static totals.
+  const catCount = (c: ShopCategory) => (live ? live.categories[c.id] ?? 0 : c.product_count ?? 0)
+  // Tags / units: every option that exists, with its live count (0 = greyed out).
+  const tagList = live ? Object.keys(live.tags) : (facets?.tags ?? []).map(t => t.tag)
+  const unitOrder = (u: string) => { const i = (SHOP_UNITS as readonly string[]).indexOf(u); return i < 0 ? 99 : i }
+  const unitList = live ? Object.keys(live.units).sort((a, b) => unitOrder(a) - unitOrder(b)) : []
 
   return (
     <div>
@@ -361,11 +365,16 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
           <ul className="mt-2">
             {visible.map(c => {
               const active = query.category === c.slug
+              const n = catCount(c)
+              const empty = n === 0 && !active
               return (
                 <li key={c.id}>
-                  <button onClick={() => onCategory(c.slug)} aria-current={active ? 'true' : undefined}
-                    className={`w-full text-left pl-5 py-1.5 text-base hover:text-shop-red ${active ? 'text-shop-green font-semibold' : ''}`}>
-                    {c.name}
+                  <button onClick={() => onCategory(c.slug)} aria-current={active ? 'true' : undefined} disabled={empty}
+                    className={`w-full flex items-center gap-2 text-left pl-5 py-1.5 text-base ${
+                      active ? 'text-shop-green font-semibold' : empty ? 'text-shop-muted/50 cursor-default' : 'hover:text-shop-red'
+                    }`}>
+                    <span className="flex-1">{c.name}</span>
+                    <span className={`text-sm ${empty ? '' : 'text-shop-muted'}`}>{n}</span>
                   </button>
                 </li>
               )
@@ -379,11 +388,23 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
           facets={facets} initialMin={query.price_min} initialMax={query.price_max} onApply={onPrice} />
       </FilterSection>
 
-      {facets && facets.tags.length > 0 && (
+      {tagList.length > 0 && (
         <FilterSection title="Особливості">
           <div className="space-y-1">
-            {facets.tags.map(({ tag }) => (
-              <Checkbox key={tag} checked={query.tags?.includes(tag) ?? false} onChange={() => onToggleTag(tag)} label={tag} />
+            {tagList.map(tag => (
+              <Checkbox key={tag} checked={query.tags?.includes(tag) ?? false} onChange={() => onToggleTag(tag)}
+                label={tag} count={live?.tags[tag]} />
+            ))}
+          </div>
+        </FilterSection>
+      )}
+
+      {unitList.length > 0 && (
+        <FilterSection title="Фасування">
+          <div className="space-y-1">
+            {unitList.map(u => (
+              <Checkbox key={u} checked={query.units?.includes(u) ?? false} onChange={() => onToggleUnit(u)}
+                label={u} count={live?.units[u]} />
             ))}
           </div>
         </FilterSection>
@@ -456,12 +477,16 @@ function PriceFilter({ facets, initialMin, initialMax, onApply }: {
   )
 }
 
-function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode }) {
+function Checkbox({ checked, onChange, label, count }: {
+  checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; count?: number
+}) {
+  const empty = count === 0 && !checked
   return (
-    <label className="flex items-center gap-3 py-1.5 text-base cursor-pointer hover:text-shop-red">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)}
-        className="w-5 h-5 rounded border-shop-line accent-shop-green shrink-0" />
-      <span>{label}</span>
+    <label className={`flex items-center gap-3 py-1.5 text-base ${empty ? 'text-shop-muted/50 cursor-default' : 'cursor-pointer hover:text-shop-red'}`}>
+      <input type="checkbox" checked={checked} disabled={empty} onChange={e => onChange(e.target.checked)}
+        className="w-5 h-5 rounded border-shop-line accent-shop-green shrink-0 disabled:opacity-40" />
+      <span className="flex-1">{label}</span>
+      {count != null && <span className={`text-sm ${empty ? '' : 'text-shop-muted'}`}>{count}</span>}
     </label>
   )
 }

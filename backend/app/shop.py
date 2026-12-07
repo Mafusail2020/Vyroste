@@ -121,6 +121,48 @@ async def facets():
     }
 
 
+class _Filters:
+    """Catalog filters, applied in Python to normalised product rows (one row = one
+    variant). `skip` lets a facet count ignore its own filter (disjunctive faceting)."""
+
+    def __init__(self, q: str, cat_id: str | None, price_min, price_max,
+                 tags: list[str], in_stock: bool, units: list[str]):
+        self.words = [w for w in (q or "").lower().split() if w]
+        self.cat_id, self.price_min, self.price_max = cat_id, price_min, price_max
+        self.tags, self.in_stock, self.units = tags, in_stock, units
+
+    def passes(self, p: dict, skip: str | None = None) -> bool:
+        if self.words and not _matches_words(p, self.words):
+            return False
+        if self.cat_id and skip != "category" and p.get("category_id") != self.cat_id:
+            return False
+        if self.price_min is not None and p["price"] < self.price_min:
+            return False
+        if self.price_max is not None and p["price"] > self.price_max:
+            return False
+        if self.tags and skip != "tags" and not set(self.tags) <= set(p["tags"]):
+            return False
+        if self.in_stock and not p["in_stock"]:
+            return False
+        if self.units and skip != "units" and p["unit"] not in self.units:
+            return False
+        return True
+
+
+def _haystack(p: dict) -> str:
+    return " ".join([p["title"], p.get("description") or "", p.get("variant_label") or "", " ".join(p["tags"])]).lower()
+
+
+def _matches_words(p: dict, words: list[str]) -> bool:
+    """Every typed word must appear in the title, description, variant label or tags."""
+    hay = _haystack(p)
+    return all(w in hay for w in words)
+
+
+def _csv(v: str) -> list[str]:
+    return [x.strip() for x in v.split(",") if x.strip()]
+
+
 @router.get("/products")
 async def list_products(
     q: str = "",
@@ -128,47 +170,83 @@ async def list_products(
     price_min: float | None = None,
     price_max: float | None = None,
     tags: str = "",                     # comma-separated; product must have ALL
+    units: str = "",                    # comma-separated «Фасування»; product must have ANY
     in_stock: bool = False,
     sort: str = "new",
     page: int = Query(1, ge=1),
     per_page: int = Query(24, ge=1, le=_PER_PAGE_MAX),
     ids: str = "",                      # comma-separated ids (cart revalidation) — no collapsing
 ):
-    """Catalog tiles: variant groups collapse into one tile (filters match single
-    variants; the tile's price range covers the matching variants)."""
+    """Catalog tiles (variant groups collapse into one tile; filters match single
+    variants) plus live `facets`: for every category / tag / unit, how many tiles
+    the shopper would get by picking it, given all their *other* filters."""
     sb = get_supabase()
-    query = sb.table("shop_products").select(PRODUCT_FIELDS).eq("is_published", True)
 
     if ids:
-        id_list = [i for i in ids.split(",") if i.strip()][:_PER_PAGE_MAX]
-        rows = [norm_product(p) for p in query.in_("id", id_list).execute().data or []]
+        id_list = _csv(ids)[:_PER_PAGE_MAX]
+        rows = sb.table("shop_products").select(PRODUCT_FIELDS).eq("is_published", True).in_("id", id_list).execute().data or []
+        rows = [norm_product(p) for p in rows]
         return {"items": rows, "total": len(rows), "page": 1, "per_page": len(rows)}
 
-    if q and (clean := _clean_q(q)):
-        query = query.ilike("title", f"%{clean}%")
+    cat_id = None
     if category:
         cat = sb.table("shop_categories").select("id").eq("slug", category).maybe_single().execute()
-        if not cat or not cat.data:
-            return {"items": [], "total": 0, "page": page, "per_page": per_page}
-        query = query.eq("category_id", cat.data["id"])
-    if price_min is not None:
-        query = query.gte("price", price_min)
-    if price_max is not None:
-        query = query.lte("price", price_max)
-    if tag_list := [t.strip() for t in tags.split(",") if t.strip()]:
-        query = query.contains("tags", tag_list)
-    if in_stock:
-        query = query.eq("in_stock", True)
+        cat_id = cat.data["id"] if cat and cat.data else "__none__"
 
-    rows = [norm_product(p) for p in query.limit(_SCAN_MAX).execute().data or []]
-    tiles = _sort_tiles(_collapse(rows), sort)
+    f = _Filters(_clean_q(q), cat_id, price_min, price_max, _csv(tags), in_stock, _csv(units))
+    rows = [norm_product(p) for p in _published_products(sb)]
+
+    matched = [p for p in rows if f.passes(p)]
+    tiles = _sort_tiles(_collapse(matched), sort)
+
+    # Facet counts (distinct tiles), each ignoring its own filter.
+    by_cat = [p for p in rows if f.passes(p, skip="category")]
+    by_tag = [p for p in rows if f.passes(p, skip="tags")]
+    by_unit = [p for p in rows if f.passes(p, skip="units")]
+    all_tags = sorted({t for p in rows for t in p["tags"]})
+    all_units = sorted({p["unit"] for p in rows})
+    facets = {
+        "categories": _tile_counts(by_cat, lambda p: [p["category_id"]] if p.get("category_id") else []),
+        # AND semantics: picking tag t means «current tags + t».
+        "tags": {t: len({tile_key(p) for p in by_tag if set(f.tags) | {t} <= set(p["tags"])}) for t in all_tags},
+        "units": {u: len({tile_key(p) for p in by_unit if p["unit"] == u}) for u in all_units},
+    }
+
     start = (page - 1) * per_page
     return {
         "items": tiles[start:start + per_page],
         "total": len(tiles),
         "page": page,
         "per_page": per_page,
+        "facets": facets,
     }
+
+
+@router.get("/suggest")
+async def suggest(q: str = "", limit: int = Query(8, ge=1, le=12)):
+    """Live search suggestions: best-matching tiles for the typed text + total matches.
+    Title-prefix matches rank first, then word-prefix in title, title contains, other."""
+    words = [w for w in _clean_q(q).lower().split() if w]
+    if not words or len(" ".join(words)) < 2:
+        return {"items": [], "total": 0}
+    rows = [norm_product(p) for p in _published_products(get_supabase())]
+    tiles = _collapse([p for p in rows if _matches_words(p, words)])
+    phrase = " ".join(words)
+
+    def rank(t: dict):
+        title = t["title"].lower()
+        if title.startswith(phrase):
+            r = 0
+        elif any(w.startswith(words[0]) for w in title.split()):
+            r = 1
+        elif phrase in title:
+            r = 2
+        else:
+            r = 3
+        return (r, not t["in_stock"], -(t.get("views") or 0), title)
+
+    tiles.sort(key=rank)
+    return {"items": tiles[:limit], "total": len(tiles)}
 
 
 @router.get("/products/{product_id}")
