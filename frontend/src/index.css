@@ -18,6 +18,270 @@
   --color-shop-divider: #D4D4D4;   /* 2px separators between tiles/areas */
   --color-shop-text: #221F1F;
   --color-shop-muted: #797878;
+
+  /* Admin console («paper» palette): flat, square, 1px rules, one hover colour. */
+  --color-adm-paper: #f7f9fc;
+  --color-adm-surface: #ffffff;
+  --color-adm-tint: #edf1f5;
+  --color-adm-line: #d6dee5;
+  --color-adm-strong: #0b1626;
+  --color-adm-ink: #172b3d;
+  --color-adm-heading: #14283f;
+  --color-adm-muted: #56606b;
+  --color-adm-faint: #8a939d;
+  --color-adm-red: #c8102e;
+  --color-adm-blue: #1d5fc2;
+  --color-adm-hover: #245477;
+}
+
+/* ─── Admin console components ────────────────────────────────────────────────
+   In @layer components so Tailwind utilities can still override them. */
+@layer components {
+  .adm {
+    background: var(--color-adm-paper);
+    color: var(--color-adm-ink);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .adm :focus-visible {
+    outline: 2px solid var(--color-adm-blue);
+    outline-offset: 2px;
+  }
+  .adm input[type='checkbox'],
+  .adm input[type='radio'] {
+    accent-color: var(--color-adm-ink);
+  }
+  .adm .tnum { font-variant-numeric: tabular-nums; }
+
+  /* Headings */
+  .adm-h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--color-adm-heading);
+  }
+  .adm-h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-adm-heading);
+  }
+  .adm-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-adm-faint);
+  }
+  .adm-caption {
+    font-size: 12px;
+    color: var(--color-adm-muted);
+  }
+
+  /* A block of content: a rule, 20px, the title, then the content. */
+  .adm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 1px solid var(--color-adm-line);
+    padding-top: 20px;
+  }
+
+  /* Ruled list: rows separated by 1px lines, closed by a line at the bottom. */
+  .adm-list { border-bottom: 1px solid var(--color-adm-line); }
+  .adm-list > * { border-top: 1px solid var(--color-adm-line); }
+
+  /* Buttons — every one turns the same blue on hover. */
+  .adm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+  }
+  .adm-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+  .adm-btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
+  .adm-btn-primary {
+    background: var(--color-adm-ink);
+    border-color: var(--color-adm-ink);
+    color: var(--color-adm-paper);
+  }
+  .adm-btn-ghost {
+    border-color: var(--color-adm-ink);
+    color: var(--color-adm-ink);
+  }
+  .adm-btn-quiet {
+    border-color: var(--color-adm-line);
+    background: var(--color-adm-surface);
+    color: var(--color-adm-ink);
+  }
+  .adm-btn-danger {
+    border-color: var(--color-adm-red);
+    color: var(--color-adm-red);
+  }
+  .adm-btn:hover:not(:disabled) {
+    background: var(--color-adm-hover);
+    border-color: var(--color-adm-hover);
+    color: #f7f9fc;
+  }
+  .adm-btn-danger:hover:not(:disabled) {
+    background: var(--color-adm-red);
+    border-color: var(--color-adm-red);
+  }
+  .adm-btn-danger-solid {
+    background: var(--color-adm-red);
+    border-color: var(--color-adm-red);
+    color: #fff;
+  }
+
+  /* Square icon-only button. */
+  .adm-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--color-adm-line);
+    background: var(--color-adm-surface);
+    color: var(--color-adm-ink);
+    cursor: pointer;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+  }
+  .adm-icon:disabled { cursor: not-allowed; opacity: 0.35; }
+  .adm-icon:hover:not(:disabled) {
+    background: var(--color-adm-hover);
+    border-color: var(--color-adm-hover);
+    color: #f7f9fc;
+  }
+  .adm-icon-danger { color: var(--color-adm-red); }
+  .adm-icon-danger:hover:not(:disabled) {
+    background: var(--color-adm-red);
+    border-color: var(--color-adm-red);
+  }
+  .adm-icon-on {
+    background: var(--color-adm-ink);
+    border-color: var(--color-adm-ink);
+    color: var(--color-adm-paper);
+  }
+
+  /* Fields */
+  .adm-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-adm-muted);
+  }
+  .adm-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--color-adm-line);
+    border-radius: 0;
+    background: var(--color-adm-surface);
+    color: var(--color-adm-ink);
+    font-size: 15px;
+    transition: border-color 120ms;
+  }
+  textarea.adm-input { padding: 10px 12px; line-height: 1.5; }
+  .adm-input::placeholder { color: var(--color-adm-faint); }
+  .adm-input:hover { border-color: #b7c3ce; }
+  .adm-input:focus { outline: none; border-color: var(--color-adm-ink); }
+  .adm-input:disabled { background: var(--color-adm-tint); color: var(--color-adm-faint); }
+  .adm-input-error { border-color: var(--color-adm-red); }
+  .adm-error { margin-top: 4px; font-size: 12px; color: var(--color-adm-red); }
+
+  /* Upload drop zone */
+  .adm-drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 12px 16px;
+    border: 1px dashed #b7c3ce;
+    background: var(--color-adm-surface);
+    color: var(--color-adm-muted);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms, color 120ms;
+  }
+  .adm-drop:hover { border-color: var(--color-adm-ink); color: var(--color-adm-ink); }
+
+  /* Badges: outline only, no fills. */
+  .adm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--color-adm-line);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--color-adm-muted);
+  }
+  .adm-badge-ink { border-color: var(--color-adm-ink); color: var(--color-adm-ink); }
+  .adm-badge-blue { border-color: var(--color-adm-blue); color: var(--color-adm-blue); }
+  .adm-badge-red { border-color: var(--color-adm-red); color: var(--color-adm-red); }
+  /* Hidden / draft / not live: no hue, only texture. */
+  .adm-badge-hatch {
+    border-color: var(--color-adm-faint);
+    color: var(--color-adm-ink);
+    background: repeating-linear-gradient(135deg, rgba(23, 43, 61, 0.12) 0 2px, transparent 2px 7px);
+  }
+  .adm-hatch {
+    background-image: repeating-linear-gradient(135deg, rgba(23, 43, 61, 0.05) 0 2px, transparent 2px 9px);
+  }
+
+  .adm-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .adm-dot-hollow { background: transparent; border: 1px solid currentColor; }
+
+  /* Callout box */
+  .adm-note {
+    border: 1px solid var(--color-adm-line);
+    background: var(--color-adm-surface);
+    padding: 14px 16px;
+  }
+  .adm-alert {
+    border: 1px solid var(--color-adm-red);
+    background: var(--color-adm-surface);
+    padding: 14px 16px;
+  }
+
+  .adm-skel { background: var(--color-adm-tint); animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+  /* Square thumbnail */
+  .adm-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-adm-line);
+    background: var(--color-adm-tint);
+  }
 }
 
 *, *::before, *::after {
