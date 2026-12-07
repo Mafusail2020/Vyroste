@@ -252,12 +252,30 @@ async def showcase():
     if ids:
         rows = sb.table("shop_products").select(PRODUCT_FIELDS).in_("id", ids).eq("is_published", True).execute().data or []
         products = {p["id"]: norm_product(p) for p in rows}
+
+    # A picked variant stands for its whole group: build each tile from all published
+    # siblings, so the card shows «від X ₴ · N варіанти» like the catalog does.
+    groups = list({p["variant_group"] for p in products.values() if p["variant_group"]})
+    siblings: dict[str, list[dict]] = {}
+    if groups:
+        rows = sb.table("shop_products").select(PRODUCT_FIELDS).in_("variant_group", groups).eq("is_published", True).execute().data or []
+        for r in rows:
+            r = norm_product(r)
+            siblings.setdefault(r["variant_group"], []).append(r)
+    tile_of = {pid: _collapse(siblings.get(p["variant_group"]) or [p])[0] for pid, p in products.items()}
+
     out = []
     for sec in sections:
-        picked = [products[i["product_id"]] for i in items
-                  if i["section_id"] == sec["id"] and i["product_id"] in products]
-        if picked:
-            out.append({"id": sec["id"], "title": sec["title"], "items": _collapse(picked)})
+        tiles, seen = [], set()
+        for i in items:
+            if i["section_id"] != sec["id"] or i["product_id"] not in tile_of:
+                continue
+            t = tile_of[i["product_id"]]
+            if tile_key(t) not in seen:          # two variants of one group → one card
+                seen.add(tile_key(t))
+                tiles.append(t)
+        if tiles:
+            out.append({"id": sec["id"], "title": sec["title"], "items": tiles})
     return out
 
 

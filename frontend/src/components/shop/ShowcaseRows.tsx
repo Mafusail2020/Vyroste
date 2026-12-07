@@ -53,9 +53,9 @@ function Row({ section, emojiByCat }: { section: ShowcaseSection; emojiByCat: Ma
       <h2 className="text-xl md:text-2xl font-bold mb-3">{section.title}</h2>
       <div className="relative">
         <div ref={strip} onScroll={measure}
-          className="flex overflow-x-auto snap-x snap-mandatory border-l-2 border-t-2 border-shop-divider [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          className="flex w-fit max-w-full overflow-x-auto snap-x snap-mandatory border-l-2 border-t-2 border-shop-divider [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {section.items.map(p => (
-            <div key={p.id} className="snap-start shrink-0 w-[46%] sm:w-[30%] md:w-[23%] xl:w-[18.5%] flex">
+            <div key={p.id} className="snap-start shrink-0 w-[44vw] sm:w-[29vw] md:w-[22vw] xl:w-[17.5vw] max-w-72 flex">
               <div className="w-full flex [&>article]:w-full">
                 <ProductCard product={p} emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
               </div>
