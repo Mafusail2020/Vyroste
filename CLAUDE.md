@@ -254,6 +254,11 @@ For every new feature or slice:
   - «Обране» (favourites): product ids in localStorage (`FavoritesContext`, works for guests,
     no DB). Heart toggle on tiles + product page (`FavoriteButton`), «Обране» header button and
     `/shop/favorites` page (fetches by ids in batches of 60, prunes deleted/unpublished ids).
+  - Migration `023_shop_showcase.sql`: «Вітрина» — curated product rows above the shop search
+    (`shop_showcase_sections` ordered/visible + `shop_showcase_items` ordered product ids; seeded
+    with 7 rows). Public `GET /api/shop/showcase` (visible, non-empty, tiles collapsed by variant
+    group; [] before the migration). Admin tab «🏷 Вітрина»: add/rename/hide/reorder/delete rows,
+    search-and-add/reorder/remove products. Rows show only on the shop start view (no filters).
   - Seed: `python scripts/seed_shop.py` (~20 demo products + 4 demo orders on @example.com;
     `--dry-run` to preview, `--remove` to delete all demo data before launch).
   - Shared helpers `app/shop_common.py` (order fetch + order/shipping/back-in-stock emails;

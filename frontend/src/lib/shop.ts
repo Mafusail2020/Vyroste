@@ -153,3 +153,18 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
   }
   return fallback
 }
+
+/** «Вітрина» row: a named section of curated product tiles. */
+export interface ShowcaseSection {
+  id: string
+  title: string
+  items: ShopTile[]
+}
+
+export async function getShowcase(): Promise<ShowcaseSection[]> {
+  try {
+    return (await api.get<ShowcaseSection[]>('/api/shop/showcase')).data
+  } catch {
+    return []
+  }
+}

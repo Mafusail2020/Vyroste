@@ -450,6 +450,127 @@ def create_variant_copy(product_id: str, body: VariantCopyBody = VariantCopyBody
     return norm_product(r.data[0])
 
 
+# ── Showcase («Вітрина») ────────────────────────────────────────────────────
+
+MAX_SECTION_TITLE = 60
+MAX_SECTION_ITEMS = 40
+
+
+class SectionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=MAX_SECTION_TITLE)
+
+    @field_validator("title")
+    @classmethod
+    def _t(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Вкажіть назву розділу")
+        return v
+
+
+class SectionUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_SECTION_TITLE)
+    is_visible: bool | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _t(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Вкажіть назву розділу")
+        return v
+
+
+class IdList(BaseModel):
+    ids: list[str] = Field(max_length=500)
+
+
+def _showcase_section(sb, section_id: str) -> dict:
+    _require_uuid(section_id, "Section")
+    res = sb.table("shop_showcase_sections").select("*").eq("id", section_id).maybe_single().execute()
+    if not (res and res.data):
+        raise HTTPException(404, "Section not found")
+    return res.data
+
+
+@router.get("/showcase")
+def admin_showcase():
+    """All sections (hidden too) in order, each with its items' product info."""
+    sb = get_supabase()
+    sections = sb.table("shop_showcase_sections").select("*").order("sort_order").order("created_at").execute().data or []
+    items = sb.table("shop_showcase_items").select("*").order("sort_order").execute().data or []
+    ids = list({i["product_id"] for i in items})
+    prods = {}
+    if ids:
+        rows = sb.table("shop_products").select("id,title,variant_label,photos,price,is_published,in_stock").in_("id", ids).execute().data or []
+        prods = {p["id"]: p for p in rows}
+    for sec in sections:
+        sec["items"] = [
+            {**prods[i["product_id"]], "price": float(prods[i["product_id"]]["price"] or 0)}
+            for i in items if i["section_id"] == sec["id"] and i["product_id"] in prods
+        ]
+    return sections
+
+
+@router.post("/showcase", status_code=201)
+def create_section(body: SectionCreate):
+    sb = get_supabase()
+    last = sb.table("shop_showcase_sections").select("sort_order").order("sort_order", desc=True).limit(1).execute().data
+    order = (last[0]["sort_order"] + 10) if last else 10
+    r = sb.table("shop_showcase_sections").insert({"title": body.title, "sort_order": order}).execute()
+    if not r.data:
+        raise HTTPException(500, "Не вдалося створити розділ")
+    return {**r.data[0], "items": []}
+
+
+@router.patch("/showcase/{section_id}")
+def update_section(section_id: str, body: SectionUpdate):
+    sb = get_supabase()
+    _showcase_section(sb, section_id)
+    data = body.model_dump(exclude_unset=True, exclude_none=True)
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    r = sb.table("shop_showcase_sections").update(data).eq("id", section_id).execute()
+    return r.data[0]
+
+
+@router.delete("/showcase/{section_id}", status_code=204)
+def delete_section(section_id: str):
+    sb = get_supabase()
+    _showcase_section(sb, section_id)
+    sb.table("shop_showcase_sections").delete().eq("id", section_id).execute()
+    return Response(status_code=204)
+
+
+@router.put("/showcase/order")
+def reorder_sections(body: IdList):
+    """Set section order to the given id list."""
+    sb = get_supabase()
+    for n, sid in enumerate(body.ids):
+        if _valid_uuid(sid):
+            sb.table("shop_showcase_sections").update({"sort_order": (n + 1) * 10}).eq("id", sid).execute()
+    return {"ok": True}
+
+
+@router.put("/showcase/{section_id}/items")
+def set_section_items(section_id: str, body: IdList):
+    """Replace a section's products with the given ordered id list."""
+    sb = get_supabase()
+    _showcase_section(sb, section_id)
+    ids = list(dict.fromkeys(i for i in body.ids if _valid_uuid(i)))[:MAX_SECTION_ITEMS]
+    if ids:
+        found = {r["id"] for r in sb.table("shop_products").select("id").in_("id", ids).execute().data or []}
+        ids = [i for i in ids if i in found]
+    sb.table("shop_showcase_items").delete().eq("section_id", section_id).execute()
+    if ids:
+        sb.table("shop_showcase_items").insert(
+            [{"section_id": section_id, "product_id": pid, "sort_order": n} for n, pid in enumerate(ids)]
+        ).execute()
+    return {"ok": True, "count": len(ids)}
+
+
 # ── Orders ──────────────────────────────────────────────────────────────────
 
 @router.get("/orders/counts")

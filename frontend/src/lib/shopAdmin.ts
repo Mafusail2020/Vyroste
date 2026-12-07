@@ -112,6 +112,50 @@ export async function createVariantCopy(productId: string, attribute = 'Варі
   return (await api.post<ShopProduct>(`/api/shop/admin/products/${encodeURIComponent(productId)}/variant`, { attribute })).data
 }
 
+/* ── Showcase («Вітрина») ── */
+
+export interface ShowcaseItem {
+  id: string
+  title: string
+  variant_label: string
+  photos: string[]
+  price: number
+  is_published: boolean
+  in_stock: boolean
+}
+
+export interface AdminShowcaseSection {
+  id: string
+  title: string
+  sort_order: number
+  is_visible: boolean
+  items: ShowcaseItem[]
+}
+
+export async function listShowcase(): Promise<AdminShowcaseSection[]> {
+  return (await api.get<AdminShowcaseSection[]>('/api/shop/admin/showcase')).data
+}
+
+export async function createShowcaseSection(title: string): Promise<AdminShowcaseSection> {
+  return (await api.post<AdminShowcaseSection>('/api/shop/admin/showcase', { title })).data
+}
+
+export async function updateShowcaseSection(id: string, patch: { title?: string; is_visible?: boolean }): Promise<void> {
+  await api.patch(`/api/shop/admin/showcase/${encodeURIComponent(id)}`, patch)
+}
+
+export async function deleteShowcaseSection(id: string): Promise<void> {
+  await api.delete(`/api/shop/admin/showcase/${encodeURIComponent(id)}`)
+}
+
+export async function reorderShowcaseSections(ids: string[]): Promise<void> {
+  await api.put('/api/shop/admin/showcase/order', { ids })
+}
+
+export async function setShowcaseItems(id: string, productIds: string[]): Promise<void> {
+  await api.put(`/api/shop/admin/showcase/${encodeURIComponent(id)}/items`, { ids: productIds })
+}
+
 export interface OrderListParams {
   status?: OrderStatus
   include_done?: boolean

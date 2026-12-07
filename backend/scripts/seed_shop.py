@@ -66,6 +66,9 @@ PRODUCTS = [
      "Чебрець, м'ята, звіробій, липа. 80 г."),
     ("travy", "Сушена м'ята", 60, "упаковка", ["органічне"], True,
      "Для чаю та випічки. 50 г."),
+    ("inshe", "Набір «Бабусина комора»", 520, "упаковка", ["домашнє", "новинка"], True,
+     "Подарунковий набір із трьох банок по 0.5 л: полуничне варення, мариновані огірки й липовий мед. "
+     "Упаковано в крафтову коробку — гарний подарунок рідним."),
 ]
 
 
@@ -101,6 +104,19 @@ DEMO_VARIANTS = {
     "Малинове варення «Лісове»": ("Обʼєм", "0.5 л", [("1 л", 320, "банка 1 л", True)]),
     "Чорничне варення": ("Обʼєм", "0.5 л", [("1 л", 370, "банка 1 л", True)]),
     "Мед липовий": ("Обʼєм", "0.5 л", [("1 л", 480, "банка 1 л", True), ("3 л", 1350, "упаковка", False)]),
+}
+
+# Demo «Вітрина» rows (migration 023): section title → product titles (base variant used).
+DEMO_SHOWCASE = {
+    "Набори": ["Набір «Бабусина комора»"],
+    "Варення та джеми": ["Полуничне варення «Бабусине»", "Малинове варення «Лісове»", "Чорничне варення",
+                         "Вишневе варення без кісточок", "Абрикосовий джем з мигдалем",
+                         "Чорносмородиновий джем без цукру", "Айвове варення скибочками"],
+    "Соуси": ["Аджика гостра домашня", "Помідори в желе"],
+    "Лімітовані": ["Чорничне варення", "Горіхи в меду", "Мед гречаний"],
+    "Спеції": ["Сушена м'ята", "Чай трав'яний «Карпатський збір»", "Часник озимий"],
+    "Солодощі": ["Горіхи в меду", "Цукати з апельсинової кірки", "Пастила яблучна натуральна"],
+    "Пастила": ["Пастила яблучна натуральна", "Сушені груші"],
 }
 
 DEMO_EMAIL_DOMAIN = "@example.com"   # reserved domain — order emails go nowhere
@@ -191,6 +207,33 @@ def seed_variants(sb) -> None:
     print(f"Created {made} demo variant group(s).")
 
 
+def seed_showcase(sb) -> None:
+    """Fill «Вітрина» sections that are still empty (needs migration 023)."""
+    try:
+        sections = sb.table("shop_showcase_sections").select("id,title").execute().data or []
+        filled = {r["section_id"] for r in sb.table("shop_showcase_items").select("section_id").execute().data or []}
+    except Exception:
+        print("Skipping showcase — run migrations/023_shop_showcase.sql first.")
+        return
+    titles = sorted({t for ts in DEMO_SHOWCASE.values() for t in ts})
+    rows = sb.table("shop_products").select("id,title,price").in_("title", titles).execute().data or []
+    base: dict[str, dict] = {}
+    for r in rows:   # cheapest variant represents the title
+        if r["title"] not in base or float(r["price"]) < float(base[r["title"]]["price"]):
+            base[r["title"]] = r
+    n = 0
+    for sec in sections:
+        wanted = DEMO_SHOWCASE.get(sec["title"])
+        if not wanted or sec["id"] in filled:
+            continue
+        items = [{"section_id": sec["id"], "product_id": base[t]["id"], "sort_order": i}
+                 for i, t in enumerate(wanted) if t in base]
+        if items:
+            sb.table("shop_showcase_items").insert(items).execute()
+            n += 1
+    print(f"Filled {n} showcase section(s).")
+
+
 def remove_demo(sb) -> None:
     orders = sb.table("shop_orders").delete().like("buyer_email", f"%{DEMO_EMAIL_DOMAIN}").execute().data or []
     titles = [p[1] for p in PRODUCTS]
@@ -238,6 +281,7 @@ def main(dry_run: bool) -> None:
     if not dry_run:
         seed_tastes(sb)
         seed_variants(sb)
+        seed_showcase(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 

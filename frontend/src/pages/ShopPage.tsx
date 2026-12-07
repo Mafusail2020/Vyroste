@@ -9,6 +9,7 @@ import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import ShopCartButton from '../components/shop/ShopCartButton'
 import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
+import ShowcaseRows from '../components/shop/ShowcaseRows'
 import {
   getCategories, getFacets, getProducts, SHOP_SORTS,
   type ProductQuery, type ShopFacets, type ShopSort,
@@ -182,6 +183,9 @@ export default function ShopPage() {
       />
 
       <div className="px-4 md:px-8">
+        {/* «Вітрина»: curated rows — only on the start view, hidden while searching/filtering */}
+        {chips.length === 0 && <ShowcaseRows emojiByCat={emojiByCat} />}
+
         {/* Search (button inline on the right) + cart */}
         <div className="pt-6 flex gap-3">
           {/* Input and button share one border: the button is the field's right end. */}

@@ -228,6 +228,39 @@ async def get_product(product_id: str):
     return product
 
 
+@router.get("/showcase")
+async def showcase():
+    """«Вітрина»: visible sections in order, each with its published products as
+    catalog tiles (variant groups collapse to one tile). Empty sections are skipped.
+    Returns [] if migration 023 is not applied yet."""
+    sb = get_supabase()
+    try:
+        sections = (
+            sb.table("shop_showcase_sections").select("id,title")
+            .eq("is_visible", True).order("sort_order").order("created_at").execute().data or []
+        )
+        if not sections:
+            return []
+        items = (
+            sb.table("shop_showcase_items").select("section_id,product_id,sort_order")
+            .in_("section_id", [x["id"] for x in sections]).order("sort_order").execute().data or []
+        )
+    except Exception:
+        return []
+    ids = list({i["product_id"] for i in items})
+    products = {}
+    if ids:
+        rows = sb.table("shop_products").select(PRODUCT_FIELDS).in_("id", ids).eq("is_published", True).execute().data or []
+        products = {p["id"]: norm_product(p) for p in rows}
+    out = []
+    for sec in sections:
+        picked = [products[i["product_id"]] for i in items
+                  if i["section_id"] == sec["id"] and i["product_id"] in products]
+        if picked:
+            out.append({"id": sec["id"], "title": sec["title"], "items": _collapse(picked)})
+    return out
+
+
 class NotifyBody(BaseModel):
     email: str
 
