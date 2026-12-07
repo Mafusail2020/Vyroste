@@ -11,9 +11,11 @@ interface Props {
   title: string
   /** `overlay` = round button on a photo; `box` = square button beside «Купити». */
   variant?: 'overlay' | 'box'
+  /** Smaller overlay heart (mini showcase cards). */
+  small?: boolean
 }
 
-export default function FavoriteButton({ productId, title, variant = 'overlay' }: Props) {
+export default function FavoriteButton({ productId, title, variant = 'overlay', small = false }: Props) {
   const fav = useFavorites()
   const on = fav.has(productId)
   const [pops, setPops] = useState(0)
@@ -30,7 +32,7 @@ export default function FavoriteButton({ productId, title, variant = 'overlay' }
 
   const shape = variant === 'box'
     ? 'w-12 h-12 rounded-lg border border-shop-line bg-white hover:border-shop-red'
-    : 'w-10 h-10 rounded-full bg-white/90 shadow-sm hover:bg-white'
+    : `${small ? 'w-8 h-8' : 'w-10 h-10'} rounded-full bg-white/90 shadow-sm hover:bg-white`
 
   return (
     <button type="button" onClick={press} aria-pressed={on}
@@ -39,7 +41,7 @@ export default function FavoriteButton({ productId, title, variant = 'overlay' }
       className={`group/fav relative shrink-0 flex items-center justify-center transition-colors ${shape}`}>
       {bursts > 0 && on && <Burst key={bursts} />}
       <Heart key={pops}
-        className={`w-6 h-6 transition-colors ${pops ? 'anim-badge-pop' : ''} ${
+        className={`${small ? 'w-4 h-4' : 'w-6 h-6'} transition-colors ${pops ? 'anim-badge-pop' : ''} ${
           on ? 'fill-shop-red text-shop-red' : 'text-shop-muted group-hover/fav:text-shop-red'
         }`} />
     </button>

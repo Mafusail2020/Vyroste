@@ -19,7 +19,7 @@ export default function ShowcaseRows({ emojiByCat }: Props) {
 
   if (!sections.length) return null
   return (
-    <div className="pt-6 space-y-8">
+    <div className="pt-6 space-y-5">
       {sections.map(s => <Row key={s.id} section={s} emojiByCat={emojiByCat} />)}
     </div>
   )
@@ -50,14 +50,14 @@ function Row({ section, emojiByCat }: { section: ShowcaseSection; emojiByCat: Ma
 
   return (
     <section aria-label={section.title}>
-      <h2 className="text-xl md:text-2xl font-bold mb-3">{section.title}</h2>
+      <h2 className="text-lg font-bold mb-2">{section.title}</h2>
       <div className="relative">
         <div ref={strip} onScroll={measure}
           className="flex w-fit max-w-full overflow-x-auto snap-x snap-mandatory border-l-2 border-t-2 border-shop-divider [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {section.items.map(p => (
-            <div key={p.id} className="snap-start shrink-0 w-[44vw] sm:w-[29vw] md:w-[22vw] xl:w-[17.5vw] max-w-72 flex">
+            <div key={p.id} className="snap-start shrink-0 w-[150px] sm:w-[160px] flex">
               <div className="w-full flex [&>article]:w-full">
-                <ProductCard product={p} emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
+                <ProductCard mini product={p} emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
               </div>
             </div>
           ))}

@@ -18,6 +18,8 @@ interface Props {
   /** Category emoji shown when the product has no photo. */
   emoji?: string
   compact?: boolean
+  /** Much smaller card for the «Вітрина» rows. */
+  mini?: boolean
 }
 
 const SLIDE_MS = 2000
@@ -29,7 +31,15 @@ function variantsWord(n: number): string {
   return 'варіантів'
 }
 
-export default function ProductCard({ product, emoji = '🫙', compact = false }: Props) {
+export default function ProductCard({ product, emoji = '🫙', compact = false, mini = false }: Props) {
+  const S = mini
+    ? { pad: 'p-2.5', img: 'h-28 mb-2', emoji: 'text-5xl', title: 'text-[13px] leading-snug min-h-[2.2rem]', price: 'text-base', sub: 'text-[11px]',
+        btn: 'w-9 h-9 rounded-md', icon: 'w-5 h-5', badge: 'top-2 left-2 text-[10px] px-2 py-0.5', heart: 'top-2 right-2' }
+    : compact
+      ? { pad: 'p-3', img: 'h-36 mb-3', emoji: 'text-6xl', title: 'text-sm min-h-10', price: 'text-xl', sub: 'text-xs',
+          btn: 'w-12 h-12 rounded-lg', icon: 'w-6 h-6', badge: 'top-3 left-3 text-xs px-2.5 py-1', heart: 'top-3 right-3' }
+      : { pad: 'p-4', img: 'h-52 mb-3', emoji: 'text-8xl', title: 'text-base min-h-12', price: 'text-2xl', sub: 'text-xs',
+          btn: 'w-12 h-12 rounded-lg', icon: 'w-6 h-6', badge: 'top-3 left-3 text-xs px-2.5 py-1', heart: 'top-3 right-3' }
   const cart = useCart()
   const inCart = cart.has(product.id)
   const href = `/shop/${product.id}`
@@ -59,18 +69,18 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
     <article
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => { setHovered(false); setSlide(0) }}
-      className={`group relative flex flex-col bg-white border-r-2 border-b-2 border-shop-divider hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${compact ? 'p-3' : 'p-4'}`}>
+      className={`group relative flex flex-col bg-white border-r-2 border-b-2 border-shop-divider hover:z-10 hover:shadow-[0_2px_16px_rgba(0,0,0,0.12)] transition-shadow ${S.pad}`}>
       {isNew && (
-        <span className="absolute top-3 left-3 z-10 rounded-full bg-shop-orange px-2.5 py-1 text-xs font-bold uppercase text-white">
+        <span className={`absolute z-10 rounded-full bg-shop-orange font-bold uppercase text-white ${S.badge}`}>
           Новинка
         </span>
       )}
 
-      <span className="absolute top-3 right-3 z-10">
-        <FavoriteButton productId={product.id} title={product.title} />
+      <span className={`absolute z-10 ${S.heart}`}>
+        <FavoriteButton productId={product.id} title={product.title} small={mini} />
       </span>
 
-      <Link to={href} data-fly-source className={`relative block ${compact ? 'h-36' : 'h-52'} mb-3`}>
+      <Link to={href} data-fly-source className={`relative block ${S.img}`}>
         {photos.length ? (
           <div className="w-full h-full overflow-hidden">
             <div className="flex h-full transition-transform duration-500 ease-in-out"
@@ -82,7 +92,7 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
             </div>
           </div>
         ) : (
-          <span className={`absolute inset-0 flex items-center justify-center ${compact ? 'text-6xl' : 'text-8xl'} ${product.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">
+          <span className={`absolute inset-0 flex items-center justify-center ${S.emoji} ${product.in_stock ? '' : 'opacity-40 grayscale'}`} aria-hidden="true">
             {emoji}
           </span>
         )}
@@ -96,47 +106,49 @@ export default function ProductCard({ product, emoji = '🫙', compact = false }
       </Link>
 
       <Link to={href}
-        className={`line-clamp-2 text-shop-text hover:text-shop-red transition-colors ${compact ? 'text-sm min-h-10' : 'text-base min-h-12'}`}>
+        className={`line-clamp-2 text-shop-text hover:text-shop-red transition-colors ${S.title}`}>
         {product.title}
       </Link>
 
-      <div className="mt-auto pt-3 flex items-end justify-between gap-2">
+      <div className={`mt-auto flex items-end justify-between gap-2 ${mini ? 'pt-2' : 'pt-3'}`}>
         <p className="leading-none">
-          <span className={`font-bold ${compact ? 'text-xl' : 'text-2xl'} ${product.in_stock ? 'text-shop-text' : 'text-shop-muted'}`}>
-            {priceFrom < priceTo && <span className="text-base font-normal">від </span>}
+          <span className={`font-bold ${S.price} ${product.in_stock ? 'text-shop-text' : 'text-shop-muted'}`}>
+            {priceFrom < priceTo && <span className={`font-normal ${mini ? 'text-xs' : 'text-base'}`}>від </span>}
             {formatUAH(priceFrom)}
           </span>
-          <span className="block mt-1 text-xs text-shop-muted">
+          <span className={`block mt-1 text-shop-muted ${S.sub}`}>
             {variants > 1 ? `${variants} ${variantsWord(variants)}` : `за ${product.unit}`}
           </span>
         </p>
 
         {!product.in_stock ? (
           <Link to={href} aria-label={`Повідомити про наявність «${product.title}»`} title="Повідомити, коли з’явиться"
-            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border-2 border-shop-line text-shop-muted hover:border-shop-green hover:text-shop-green transition-colors">
-            <Bell className="w-6 h-6" />
+            className={`shrink-0 ${S.btn} flex items-center justify-center border-2 border-shop-line text-shop-muted hover:border-shop-green hover:text-shop-green transition-colors`}>
+            <Bell className={S.icon} />
           </Link>
         ) : variants > 1 ? (
           <Link to={href} aria-label={`Обрати варіант «${product.title}»`} title="Обрати варіант"
-            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all">
-            <ShoppingCart className="w-6 h-6" />
+            className={`shrink-0 ${S.btn} flex items-center justify-center bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all`}>
+            <ShoppingCart className={S.icon} />
           </Link>
         ) : inCart ? (
           <Link to={CART_PATH} aria-label={`«${product.title}» вже в кошику — перейти до кошика`} title="Вже в кошику"
-            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border-2 border-shop-green text-shop-green hover:bg-shop-green/5 transition-colors">
-            <ShoppingCart className="w-6 h-6" />
+            className={`shrink-0 ${S.btn} flex items-center justify-center border-2 border-shop-green text-shop-green hover:bg-shop-green/5 transition-colors`}>
+            <ShoppingCart className={S.icon} />
           </Link>
         ) : (
           <button onClick={addToCart} aria-label={`Додати «${product.title}» в кошик`} title="Купити"
-            className="shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all">
-            <ShoppingCart className="w-6 h-6" />
+            className={`shrink-0 ${S.btn} flex items-center justify-center bg-shop-green text-white hover:bg-shop-green-dark active:scale-95 transition-all`}>
+            <ShoppingCart className={S.icon} />
           </button>
         )}
       </div>
 
-      <p className={`mt-2 text-sm ${product.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
-        {product.in_stock ? 'Є в наявності' : 'Немає в наявності'}
-      </p>
+      {!mini && (
+        <p className={`mt-2 text-sm ${product.in_stock ? 'text-shop-green' : 'text-shop-muted'}`}>
+          {product.in_stock ? 'Є в наявності' : 'Немає в наявності'}
+        </p>
+      )}
     </article>
   )
 }
