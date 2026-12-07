@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
+import { ArrowLeft, Check, Circle, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import type { JSONContent } from '@tiptap/react'
 import api from '../lib/api'
 import TipTapEditor from '../components/TipTapEditor'
+import { AdminGate, AdminShell, Empty, PageHead, Section, Spinner } from '../components/admin/ui'
 
 interface Category { id: string; name: string; slug: string; emoji: string | null }
 interface Article {
@@ -129,75 +130,96 @@ export default function AdminKnowledgePage() {
     } catch { toast.error('Не вдалось завантажити') }
   }
 
-  if (pageLoad) return (
-    <div className="flex items-center justify-center py-32">
-      <div className="w-8 h-8 border-4 border-forest border-t-transparent rounded-full animate-spin" />
-    </div>
-  )
-  if (!isAdmin) return (
-    <div className="max-w-xl mx-auto px-6 py-20 text-center">
-      <div className="text-5xl mb-4">🔒</div>
-      <h2 className="text-2xl font-black text-gray-700 uppercase mb-3">Доступ заборонено</h2>
-      <Link to="/dashboard" className="text-forest hover:underline text-sm">← До дашборду</Link>
-    </div>
-  )
+  if (pageLoad || !isAdmin) return <AdminGate loading={pageLoad} />
 
   /* ── Editor view ── */
   if (form) return (
-    <div className="max-w-3xl mx-auto px-6 py-8 pb-20">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => setForm(null)} className="text-gray-400 hover:text-gray-600">← Назад</button>
-        <h1 className="text-2xl font-black text-forest uppercase">{form.id ? 'Редагувати статтю' : 'Нова стаття'}</h1>
-      </div>
+    <AdminShell active="knowledge">
+      <button onClick={() => setForm(null)} className="inline-flex items-center gap-1.5 text-sm text-adm-muted hover:text-adm-ink mb-3">
+        <ArrowLeft className="w-4 h-4" /> Назад до списку
+      </button>
+      <PageHead title={form.id ? 'Редагувати статтю' : 'Нова стаття'}
+        actions={
+          <>
+            <button onClick={() => setForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
+            <button onClick={save} disabled={saving} className="adm-btn adm-btn-primary">
+              {saving && <Spinner />}{saving ? 'Збереження…' : 'Зберегти'}
+            </button>
+          </>
+        } />
 
-      <div className="space-y-4">
-        <input
-          type="text" value={form.title} onChange={e => setForm(f => f && { ...f, title: e.target.value })}
-          placeholder="Заголовок статті"
-          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-lg font-bold focus:outline-none focus:border-forest"
-        />
-
-        <div className="grid grid-cols-2 gap-3">
-          <select value={form.category_id} onChange={e => setForm(f => f && { ...f, category_id: e.target.value })}
-            className="px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-forest">
-            <option value="">Без категорії</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
-          </select>
-          <label className="flex items-center gap-2 px-3 border-2 border-gray-200 rounded-xl cursor-pointer">
-            <input type="checkbox" checked={form.published} onChange={e => setForm(f => f && { ...f, published: e.target.checked })} className="w-4 h-4 accent-forest" />
-            <span className="text-sm font-medium text-gray-700">Опубліковано</span>
-          </label>
+      <div className="max-w-3xl space-y-5">
+        <div>
+          <label className="adm-label" htmlFor="kb-title">Заголовок</label>
+          <input id="kb-title"
+            type="text" value={form.title} onChange={e => setForm(f => f && { ...f, title: e.target.value })}
+            placeholder="Заголовок статті"
+            className="adm-input text-lg font-bold min-h-12"
+          />
         </div>
 
-        <textarea
-          value={form.excerpt} onChange={e => setForm(f => f && { ...f, excerpt: e.target.value })}
-          rows={2} placeholder="Анотація (для картки і пошуку)"
-          className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm resize-none focus:outline-none focus:border-forest"
-        />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="adm-label" htmlFor="kb-category">Категорія</label>
+            <select id="kb-category" value={form.category_id} onChange={e => setForm(f => f && { ...f, category_id: e.target.value })}
+              className="adm-input">
+              <option value="">Без категорії</option>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <span className="adm-label">Статус</span>
+            <label className="adm-input flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.published} onChange={e => setForm(f => f && { ...f, published: e.target.checked })} className="w-4 h-4" />
+              <span className="text-sm font-medium">Опубліковано</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label className="adm-label" htmlFor="kb-excerpt">Анотація</label>
+          <textarea id="kb-excerpt"
+            value={form.excerpt} onChange={e => setForm(f => f && { ...f, excerpt: e.target.value })}
+            rows={2} placeholder="Анотація (для картки і пошуку)"
+            className="adm-input resize-none"
+          />
+        </div>
 
         {/* Cover */}
-        <div className="flex items-center gap-3">
-          {form.cover_image && <img src={form.cover_image} alt="cover" className="w-16 h-16 rounded-lg object-cover border border-gray-200" />}
-          <input
-            type="text" value={form.cover_image} onChange={e => setForm(f => f && { ...f, cover_image: e.target.value })}
-            placeholder="URL обкладинки"
-            className="flex-1 px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest"
-          />
-          <label className="shrink-0 px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm cursor-pointer hover:border-forest">
-            📤<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) uploadCover(f) }} />
-          </label>
+        <div>
+          <label className="adm-label" htmlFor="kb-cover">Обкладинка</label>
+          <div className="flex items-center gap-2">
+            {form.cover_image && <img src={form.cover_image} alt="cover" className="w-11 h-11 object-cover border border-adm-line shrink-0" />}
+            <input id="kb-cover"
+              type="text" value={form.cover_image} onChange={e => setForm(f => f && { ...f, cover_image: e.target.value })}
+              placeholder="URL обкладинки"
+              className="adm-input flex-1"
+            />
+            <label className="adm-btn adm-btn-quiet cursor-pointer" title="Завантажити фото">
+              <Upload className="w-4 h-4" /> Фото
+              <input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) uploadCover(f) }} />
+            </label>
+          </div>
         </div>
 
         {/* Tags */}
         <div>
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {form.tags.map(t => (
-              <span key={t} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-forest/10 text-forest">
-                {t}<button type="button" onClick={() => setForm(f => f && { ...f, tags: f.tags.filter(x => x !== t) })}>×</button>
-              </span>
-            ))}
-          </div>
-          <input
+          <label className="adm-label" htmlFor="kb-tags">Теги</label>
+          {form.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {form.tags.map(t => (
+                <span key={t} className="adm-badge adm-badge-ink pr-1">
+                  {t}
+                  <button type="button" aria-label={`Прибрати тег ${t}`}
+                    onClick={() => setForm(f => f && { ...f, tags: f.tags.filter(x => x !== t) })}
+                    className="w-5 h-5 inline-flex items-center justify-center hover:bg-adm-hover hover:text-white">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <input id="kb-tags"
             type="text" value={tagInput} onChange={e => setTagInput(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ',') {
@@ -208,91 +230,100 @@ export default function AdminKnowledgePage() {
               }
             }}
             placeholder="Теги — Enter після кожного"
-            className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-forest"
+            className="adm-input"
           />
         </div>
 
         {/* Body */}
-        <TipTapEditor key={form.id ?? 'new'} initialContent={form.content} onChange={doc => setForm(f => f && { ...f, content: doc })} />
+        <Section title="Текст статті">
+          <div className="bg-adm-surface">
+            <TipTapEditor key={form.id ?? 'new'} initialContent={form.content} onChange={doc => setForm(f => f && { ...f, content: doc })} />
+          </div>
+        </Section>
 
-        <div className="flex justify-end gap-3 pt-2">
-          <button onClick={() => setForm(null)} className="px-5 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 font-semibold text-sm hover:border-gray-300">Скасувати</button>
-          <button onClick={save} disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#6E9150] text-white font-black text-sm uppercase tracking-wide hover:bg-[#5e7d42] disabled:opacity-50">
-            {saving ? 'Збереження…' : 'Зберегти'}
+        <div className="flex justify-end gap-2 pt-5 border-t border-adm-line">
+          <button onClick={() => setForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
+          <button onClick={save} disabled={saving} className="adm-btn adm-btn-primary">
+            {saving && <Spinner />}{saving ? 'Збереження…' : 'Зберегти'}
           </button>
         </div>
       </div>
-    </div>
+    </AdminShell>
   )
 
   /* ── List view ── */
   return (
-    <div className="max-w-4xl mx-auto px-6 py-8 pb-20">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-black text-forest uppercase">База знань — редактор</h1>
-        <button onClick={() => setForm(emptyForm())}
-          className="px-4 py-2.5 rounded-xl bg-[#6E9150] text-white text-sm font-bold uppercase tracking-wide hover:bg-[#5e7d42]">
-          + Нова стаття
-        </button>
-      </div>
+    <AdminShell active="knowledge">
+      <PageHead title="База знань"
+        caption={<span className="tnum">Статей: {articles.length} · Категорій: {categories.length}</span>}
+        actions={
+          <button onClick={() => setForm(emptyForm())} className="adm-btn adm-btn-primary">
+            <Plus className="w-4 h-4" /> Нова стаття
+          </button>
+        } />
 
       {/* Categories manager */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 mb-6">
-        <h2 className="font-black text-xs uppercase tracking-wide text-gray-400 mb-3">Категорії</h2>
-        <div className="flex flex-wrap gap-2 mb-3">
+      <Section title="Категорії">
+        <div className="flex flex-wrap gap-1.5">
           {categories.map(c => (
-            <span key={c.id} className="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700">{c.emoji} {c.name}</span>
+            <span key={c.id} className="adm-badge text-sm text-adm-ink">{`${c.emoji ?? ''} ${c.name}`.trim()}</span>
           ))}
-          {categories.length === 0 && <span className="text-sm text-gray-400">Ще немає категорій</span>}
+          {categories.length === 0 && <span className="text-sm text-adm-muted">Ще немає категорій</span>}
         </div>
-        <div className="space-y-2">
+        <div className="adm-note space-y-2">
+          <p className="adm-eyebrow">Нова категорія</p>
           <div className="flex gap-2">
             <input value={newCat.emoji} onChange={e => setNewCat(c => ({ ...c, emoji: e.target.value }))} placeholder="🌱"
-              className="w-14 text-center px-2 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
+              aria-label="Emoji" className="adm-input w-14 text-center px-1" />
             <input value={newCat.name} onChange={e => setNewCat(c => ({ ...c, name: e.target.value }))} placeholder="Назва категорії"
-              className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
-            <button onClick={addCategory} className="px-4 py-2 rounded-lg bg-forest/10 text-forest text-sm font-semibold hover:bg-forest/20">Додати</button>
+              aria-label="Назва категорії" className="adm-input flex-1" />
+            <button onClick={addCategory} className="adm-btn adm-btn-ghost">Додати</button>
           </div>
           <input value={newCat.description} onChange={e => setNewCat(c => ({ ...c, description: e.target.value }))} placeholder="Короткий опис категорії"
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
+            aria-label="Опис категорії" className="adm-input" />
           <input value={newCat.subcategories} onChange={e => setNewCat(c => ({ ...c, subcategories: e.target.value }))} placeholder="Підтеми через кому: Косточкові, Семечкові, Виноград"
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-forest" />
+            aria-label="Підтеми" className="adm-input" />
         </div>
-      </div>
+      </Section>
 
       {/* Articles */}
-      {articles.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
-          <div className="text-4xl mb-3">📚</div>
-          <p>Статей ще немає. Створіть першу!</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {articles.map(a => (
-            <div key={a.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl p-3">
-              {a.cover_image
-                ? <img src={a.cover_image} alt="" className="w-11 h-11 rounded-lg object-cover shrink-0" />
-                : <div className="w-11 h-11 rounded-lg bg-card-green flex items-center justify-center shrink-0">📄</div>}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  {!a.published && <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full uppercase">Чернетка</span>}
-                  <p className="font-semibold text-gray-800 text-sm truncate">{a.title}</p>
+      <Section title="Статті" aside={<span className="adm-caption tnum">{articles.length}</span>} className="mt-10">
+        {articles.length === 0 ? (
+          <Empty title="Статей ще немає" hint="Створіть першу кнопкою «Нова стаття»." />
+        ) : (
+          <div className="adm-list">
+            {articles.map(a => (
+              <div key={a.id} className={`flex items-center gap-4 py-3 ${a.published ? '' : 'adm-hatch'}`}>
+                <div className="adm-thumb w-11 h-11">
+                  {a.cover_image
+                    ? <img src={a.cover_image} alt="" className="w-full h-full object-cover" />
+                    : <span className="text-xs text-adm-faint">KB</span>}
                 </div>
-                <p className="text-xs text-gray-400 mt-0.5">👁 {a.views} · /{a.slug}</p>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    {!a.published && <span className="adm-badge adm-badge-hatch">Чернетка</span>}
+                    <p className="font-semibold text-adm-heading truncate">{a.title}</p>
+                  </div>
+                  <p className="adm-caption tnum mt-0.5">{a.views} перегл. · /{a.slug}</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button onClick={() => togglePublish(a)} title={a.published ? 'Приховати' : 'Опублікувати'}
+                    aria-label={a.published ? 'Приховати' : 'Опублікувати'}
+                    className={`adm-icon ${a.published ? 'adm-icon-on' : ''}`}>
+                    {a.published ? <Check className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                  </button>
+                  <button onClick={() => openEdit(a)} title="Редагувати" aria-label="Редагувати" className="adm-icon">
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => remove(a.id)} title="Видалити" aria-label="Видалити" className="adm-icon adm-icon-danger">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => togglePublish(a)} title={a.published ? 'Приховати' : 'Опублікувати'}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm ${a.published ? 'bg-card-green text-forest' : 'bg-gray-100 text-gray-400 hover:bg-card-green hover:text-forest'}`}>
-                  {a.published ? '✓' : '○'}
-                </button>
-                <button onClick={() => openEdit(a)} className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-card-blue hover:text-navy text-sm">✏️</button>
-                <button onClick={() => remove(a.id)} className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500 text-sm">🗑</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ))}
+          </div>
+        )}
+      </Section>
+    </AdminShell>
   )
 }

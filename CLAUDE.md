@@ -277,3 +277,12 @@ For every new feature or slice:
     `/shop/:id`, `/shop/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
     (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин». Basket button (`ShopCartButton`) lives only on shop
     pages — never in the global header. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
+- [x] Slice 23 — Admin panel UI overhaul (UI only — no API/feature changes)
+  - Layout mirrors the shop page: `AdminShell` (`components/admin/ui.tsx`) = sticky left sidebar
+    grouped Модерація / Контент / Магазин / Доступ (horizontal tab strip < lg) + content column.
+    `/admin/knowledge` uses the same shell; its sidebar links back via `navigate('/admin', { state: { tab } })`.
+  - Look follows Tenet's «paper» palette: `adm-*` colour tokens + `.adm-*` component classes
+    (`@layer components` in `index.css`) — square corners, 1px rules, outline buttons with one hover
+    colour, outline badges, hatched texture for hidden/draft/unpaid. Shared primitives in `ui.tsx`:
+    PageHead, Section, Stat, Empty, Confirm, Toggle, SkeletonRows, Spinner, AdminGate.
+  - Newsletter preview keeps the real email look (green brand), since it previews the sent email.
