@@ -89,17 +89,17 @@ function Row({ section, emojiByCat, isOpen, onHover, onLeave, onTap }: {
   return (
     <section aria-label={section.title} className="border-b border-shop-line last:border-b-0">
       <button type="button" onClick={onTap} onMouseMove={onHover} onMouseLeave={onLeave} aria-expanded={isOpen}
-        className={`w-full flex items-center gap-3 py-2.5 text-left ${isOpen ? 'cursor-default' : 'cursor-pointer group'}`}>
-        <h2 className={`text-lg font-bold transition-colors ${isOpen ? '' : 'text-shop-muted group-hover:text-shop-text'}`}>{section.title}</h2>
-        {!isOpen && <span className="text-sm text-shop-muted">{count} {count === 1 ? 'товар' : count < 5 ? 'товари' : 'товарів'}</span>}
-        <ChevronDown className={`ml-auto w-5 h-5 text-shop-muted transition-transform duration-500 ${isOpen ? 'rotate-180' : ''}`} />
+        className={`w-full flex items-center gap-2.5 py-1.5 text-left rounded-md outline-none focus-visible:ring-2 focus-visible:ring-shop-green/40 ${isOpen ? 'cursor-default' : 'cursor-pointer group'}`}>
+        <h2 className={`text-sm font-bold transition-colors ${isOpen ? '' : 'text-shop-muted group-hover:text-shop-text'}`}>{section.title}</h2>
+        {!isOpen && <span className="text-xs text-shop-muted">{count} {count === 1 ? 'товар' : count < 5 ? 'товари' : 'товарів'}</span>}
+        <ChevronDown className={`ml-auto w-4 h-4 text-shop-muted transition-transform duration-500 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Height animates via grid rows 0fr ↔ 1fr; content fades with it. */}
       <div className={`grid transition-[grid-template-rows,opacity] duration-500 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
         inert={!isOpen}>
         <div className="min-h-0 overflow-hidden">
-          <div className="relative pb-4">
+          <div className="relative pb-3">
             <div ref={strip} onScroll={measure}
               className="flex w-fit max-w-full overflow-x-auto snap-x snap-mandatory border-l-2 border-t-2 border-shop-divider [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {section.items.map(p => (
