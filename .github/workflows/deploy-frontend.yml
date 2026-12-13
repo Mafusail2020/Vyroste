@@ -1,0 +1,76 @@
+# Build + prerender the frontend and upload it to HOSTiQ HQ20 (public_html) over FTPS.
+# Setup (repo Settings → Secrets and variables → Actions): see docs/deploy.md, step 5.
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Check configuration
+        run: |
+          missing=""
+          for v in VITE_API_URL VITE_SITE_URL VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repo variables:$missing"; exit 1; fi
+
+      # Render free may be asleep; prerender reads blog/KB/shop routes from the API
+      # and silently skips them if it can't reach it.
+      - name: Wake the API
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS -m 20 "$VITE_API_URL/api/health"; then echo; exit 0; fi
+            echo "API not up yet ($i/12), retrying in 10s"; sleep 10
+          done
+          echo "::error::API at $VITE_API_URL did not respond"; exit 1
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Check prerender ran
+        run: |
+          test -f dist/sitemap.xml && test -f dist/blog/index.html && test -f dist/.htaccess \
+            || { echo "::error::Prerender output or .htaccess missing — not deploying"; exit 1; }
+
+      - name: Upload to HQ20
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: frontend/dist/
+          server-dir: ${{ vars.FTP_SERVER_DIR || 'public_html/' }}
+          exclude: |
+            **/.DS_Store
