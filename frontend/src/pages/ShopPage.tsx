@@ -1,6 +1,6 @@
 /* «Магазин» catalog, laid out like francis-miot.com: shop header (search + category
  * menu), page title, then two columns — categories + filters on the
- * left, text · sort/count · 3-column grid on the right.
+ * left, sort/count · 3-column grid on the right.
  * All filters live in the URL (?q=&cat=&min=&max=&tags=&units=&stock=1&sort=)
  * so the Back button and shared links keep them. */
 import { useEffect, useState } from 'react'
@@ -179,7 +179,6 @@ export default function ShopPage() {
   // Page heading: the search, the category, or the start-view title.
   const searching = !!query.q
   const startView = chips.length === 0
-  const description = searching ? '' : activeCat ? activeCat.description ?? '' : intro?.description ?? ''
 
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
@@ -211,12 +210,8 @@ export default function ShopPage() {
             {filters}
           </aside>
 
-          {/* Right column: text · sort + count · grid */}
+          {/* Right column: sort + count · grid */}
           <section className="flex-1 min-w-0">
-            {description && (
-              <p className="mb-6 text-base leading-relaxed text-shop-text/85 whitespace-pre-line">{description}</p>
-            )}
-
             <div className="mb-8 flex flex-wrap items-center gap-3">
               <button onClick={() => setDrawerOpen(true)}
                 className="lg:hidden flex items-center gap-2 h-12 px-4 rounded-lg border border-shop-line text-base">

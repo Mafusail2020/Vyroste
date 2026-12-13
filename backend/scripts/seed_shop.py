@@ -234,44 +234,20 @@ def seed_showcase(sb) -> None:
     print(f"Filled {n} showcase section(s).")
 
 
-# Text above the grid per category + the start view (migration 024).
-DEMO_CATEGORY_TEXT = {
-    "varennia": "Варимо невеликими партіями з садових ягід і фруктів — без загусників і консервантів. "
-                "Ягоди залишаються цілими, а сироп густим. Більшість варення є у двох обʼємах: 0,5 і 1 л.",
-    "solodoshchi": "Домашні солодощі до чаю: горіхи в меду, цукати, пастила. "
-                   "Тільки натуральні фрукти, мед і трохи цукру.",
-    "ovochi": "Овочі з наших грядок — вирощені без хімічних добрив. Збираємо під замовлення, тож вони завжди свіжі.",
-    "frukty": "Сезонні фрукти та ягоди з власного саду, а також сушені — на зиму.",
-    "solinnia": "Соління й консервація за бабусиними рецептами: хрусткі огірки, квашена капуста, аджика. "
-                "Закриваємо в скляні банки, без оцтової есенції.",
-    "med": "Мед з нашої пасіки: липовий, гречаний, різнотравʼя. Не нагріваємо і не розбавляємо.",
-    "travy": "Трави й чаї, зібрані в Карпатах і висушені в тіні, щоб зберегти аромат.",
-    "inshe": "Подарункові набори та все, що не влізло в інші розділи.",
-}
-DEMO_INTRO = ("Магазин домашніх смаколиків",
-              "Варення, соління, мед і солодощі, зроблені вдома невеликими партіями — так, як робили наші бабусі. "
-              "Доставляємо Новою Поштою та Укрпоштою по всій Україні.")
+# Start-view page title (migration 024).
+DEMO_INTRO_TITLE = "Магазин домашніх смаколиків"
 
 
-def seed_category_text(sb) -> None:
-    """Fill empty category texts and the start-view title/text (needs migration 024)."""
+def seed_intro_title(sb) -> None:
+    """Set the «Усі товари» page title while it is still the default (needs migration 024)."""
     try:
-        cats = sb.table("shop_categories").select("id,slug,description").execute().data or []
-        intro = sb.table("shop_settings").select("*").eq("id", 1).maybe_single().execute()
+        res = sb.table("shop_settings").select("title").eq("id", 1).maybe_single().execute()
     except Exception:
-        print("Skipping category texts — run migrations/024_shop_category_meta.sql first.")
+        print("Skipping start-view title — run migrations/024_shop_category_meta.sql first.")
         return
-    n = 0
-    for c in cats:
-        text = DEMO_CATEGORY_TEXT.get(c["slug"])
-        if text and not c.get("description"):
-            sb.table("shop_categories").update({"description": text}).eq("id", c["id"]).execute()
-            n += 1
-    row = intro.data if intro and intro.data else {}
-    start_view = not row.get("description")
-    if start_view:
-        sb.table("shop_settings").upsert({"id": 1, "title": DEMO_INTRO[0], "description": DEMO_INTRO[1]}).execute()
-    print(f"Filled text for {n} categor(ies){' + start view' if start_view else ''}.")
+    if not (res and res.data) or res.data.get("title") in (None, "", "Магазин"):
+        sb.table("shop_settings").upsert({"id": 1, "title": DEMO_INTRO_TITLE}).execute()
+        print("Set the start-view title.")
 
 
 def remove_demo(sb) -> None:
@@ -322,7 +298,7 @@ def main(dry_run: bool) -> None:
         seed_tastes(sb)
         seed_variants(sb)
         seed_showcase(sb)
-        seed_category_text(sb)
+        seed_intro_title(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 

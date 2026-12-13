@@ -292,8 +292,9 @@ For every new feature or slice:
   - Newsletter preview keeps the real email look (green brand), since it previews the sent email.
 - [x] Slice 24 — Shop layout like francis-miot.com (structure only; our palette stays)
   - Migration: `backend/migrations/024_shop_category_meta.sql` (`shop_categories.description`;
-    singleton `shop_settings` id=1 = title + text of the «Усі товари» start view).
-    Seed: `python scripts/seed_shop.py` fills demo category texts + start-view title/text.
+    singleton `shop_settings` id=1 = title + text of the «Усі товари» start view). Only
+    `shop_settings.title` is shown now — the texts above the grid were removed (columns unused).
+    Seed: `python scripts/seed_shop.py` sets the start-view title «Магазин домашніх смаколиків».
   - API: public `GET /api/shop/intro`; admin `GET /api/shop/admin/categories` (+ intro),
     `PATCH .../categories/{id}`, `PUT .../intro`.
   - Shared shop chrome (`components/shop/`): `ShopHeader` (search always visible + Обране + Кошик,
@@ -302,9 +303,9 @@ For every new feature or slice:
     No banner and no breadcrumb (both tried and removed): the page title is a plain bold heading
     under the shop header.
   - Catalog: title → «Вітрина» (start view only) → left sticky column («Категорії» divided links +
-    «Фільтри», counts in brackets) | right column (category text, sort left + count right,
+    «Фільтри», counts in brackets) | right column (sort left + count right,
     3 large cards per row with gaps, «Показати ще»). No grid-size toggle.
   - `ProductCard` default = centred card (square photo on `shop-cream`, name, price + always-visible
     cart button; only НОВИНКА + «Немає в наявності» labels); `mini` = old flat tile for «Вітрина».
-  - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): name/title and text per
-    category + start view.
+  - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): category names + the
+    start-view title.

@@ -1,5 +1,5 @@
-/* Admin «Категорії» — what the shop catalog shows at the top of each page:
- * the page title and a short text above the products.
+/* Admin «Категорії» — the page title the shop catalog shows at the top:
+ * category names and the «Усі товари» start-view title.
  * The first card is the «Усі товари» start view; then one card per category.
  * Each card saves on its own «Зберегти». */
 import { useEffect, useState } from 'react'
@@ -14,8 +14,6 @@ import {
 import type { ShopIntro } from '../../lib/shopTypes'
 import { PageHead, SkeletonRows, Spinner } from './ui'
 
-const MAX_DESCRIPTION = 1500
-
 export default function AdminShopCategories() {
   const [data, setData] = useState<{ categories: AdminCategory[]; intro: ShopIntro | null } | null>(null)
   const [error, setError] = useState(false)
@@ -26,7 +24,7 @@ export default function AdminShopCategories() {
 
   const head = (
     <PageHead title="Категорії"
-      caption="Заголовок і короткий текст, які покупці бачать угорі сторінки магазину, над товарами." />
+      caption="Заголовки, які покупці бачать угорі сторінки магазину. Назва категорії показується також у меню магазину." />
   )
 
   if (error) {
@@ -39,7 +37,7 @@ export default function AdminShopCategories() {
       {head}
       {!data.intro ? (
         <div className="adm-alert mb-8">
-          <p className="text-base font-bold">Тексти категорій ще не ввімкнені.</p>
+          <p className="text-base font-bold">Заголовок початкової сторінки ще не ввімкнений.</p>
           <p className="text-sm text-adm-muted mt-1">Виконайте міграцію <code>024_shop_category_meta.sql</code> у Supabase і оновіть сторінку.</p>
         </div>
       ) : (
@@ -48,15 +46,15 @@ export default function AdminShopCategories() {
             heading="Усі товари"
             hint="Початкова сторінка магазину"
             nameLabel="Заголовок сторінки"
-            initial={{ name: data.intro.title, description: data.intro.description }}
-            onSave={m => updateIntro({ title: m.name, description: m.description })}
+            initial={{ name: data.intro.title }}
+            onSave={m => updateIntro({ title: m.name })}
           />
           {data.categories.map(c => (
             <MetaCard key={c.id}
               heading={`${c.emoji} ${c.name}`}
               hint={`${c.product_count} тов.`}
               nameLabel="Назва категорії"
-              initial={{ name: c.name, description: c.description ?? '' }}
+              initial={{ name: c.name }}
               onSave={m => updateCategory(c.id, m)}
             />
           ))}
@@ -66,7 +64,7 @@ export default function AdminShopCategories() {
   )
 }
 
-interface Meta { name: string; description: string }
+interface Meta { name: string }
 
 function MetaCard({ heading, hint, nameLabel, initial, onSave }: {
   heading: string
@@ -79,11 +77,11 @@ function MetaCard({ heading, hint, nameLabel, initial, onSave }: {
   const [form, setForm] = useState<Meta>(initial)
   const [saving, setSaving] = useState(false)
 
-  const dirty = form.name.trim() !== saved.name || form.description.trim() !== saved.description
+  const dirty = form.name.trim() !== saved.name
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    const next = { name: form.name.trim(), description: form.description.trim() }
+    const next = { name: form.name.trim() }
     if (!next.name) { toast.error('Вкажіть назву'); return }
     setSaving(true)
     try {
@@ -108,13 +106,6 @@ function MetaCard({ heading, hint, nameLabel, initial, onSave }: {
       <label className="block max-w-xl">
         <span className="adm-label">{nameLabel}</span>
         <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} maxLength={60} className="adm-input" />
-      </label>
-      <label className="block">
-        <span className="adm-label">Текст над товарами <span className="text-adm-faint">необовʼязково</span></span>
-        <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-          rows={4} maxLength={MAX_DESCRIPTION} className="adm-input"
-          placeholder="2–3 речення про цю категорію: що в ній, як робимо, чим особливе." />
-        <span className="adm-caption tnum">{form.description.length} / {MAX_DESCRIPTION}</span>
       </label>
 
       <div className="flex gap-2">
