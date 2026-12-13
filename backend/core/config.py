@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     backend_origin: str = "http://localhost:8000"
 
+    # Scheduled jobs. Locally the in-app APScheduler runs them. On hosts where
+    # the process can sleep (Render free) set RUN_SCHEDULER=false and let an
+    # outside cron call POST /api/jobs/{name} with header X-Jobs-Secret.
+    run_scheduler: bool = True
+    jobs_secret: str = ""
+
     # WayForPay — optional; checkout returns 503 if not set
     wayforpay_merchant_account: str = ""
     wayforpay_merchant_key: str = ""

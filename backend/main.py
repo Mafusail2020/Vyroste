@@ -9,7 +9,10 @@ from app.api import router
 async def lifespan(_: FastAPI):
     from app.scheduler import scheduler
     from app.deps import get_supabase
-    scheduler.start()
+    if settings.run_scheduler:
+        scheduler.start()
+    else:
+        print("[startup] In-app scheduler off — jobs run via POST /api/jobs/{name}")
     try:
         sb = get_supabase()
         result = sb.table("climate_zones").select("id", count="exact").limit(1).execute()
@@ -18,7 +21,8 @@ async def lifespan(_: FastAPI):
     except Exception as exc:
         print(f"[startup] WARNING: Supabase connection failed — {exc}")
     yield
-    scheduler.shutdown(wait=False)
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
 
 
 app = FastAPI(title="Виросте API", version="0.1.0", lifespan=lifespan)
