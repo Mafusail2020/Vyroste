@@ -346,8 +346,13 @@ def delete_product(product_id: str):
     return Response(status_code=204)
 
 
+UPLOAD_FOLDERS = {"products", "banners"}
+
+
 @router.post("/upload")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(file: UploadFile = File(...), folder: str = Query("products")):
+    if folder not in UPLOAD_FOLDERS:
+        raise HTTPException(400, "Unknown folder")
     content_type = (file.content_type or "").lower()
     if not content_type.startswith("image/"):
         raise HTTPException(400, "Можна завантажувати лише зображення")
@@ -360,7 +365,7 @@ async def upload_image(file: UploadFile = File(...)):
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if not re.fullmatch(r"[a-z0-9]{2,5}", ext):
         ext = _IMAGE_EXT_BY_TYPE.get(content_type, "jpg")
-    path = f"products/{uuid.uuid4().hex}.{ext}"
+    path = f"{folder}/{uuid.uuid4().hex}.{ext}"
 
     sb = get_supabase()
     try:
@@ -370,6 +375,129 @@ async def upload_image(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(500, f"Upload failed: {e}")
     return {"url": sb.storage.from_(IMAGE_BUCKET).get_public_url(path)}
+
+
+# ── Categories + start-view intro (banner, description) ────────────────────
+
+MAX_CATEGORY_NAME = 60
+MAX_CATEGORY_DESCRIPTION = 1500
+
+
+def _clean_banner(v):
+    if v is None:
+        return None
+    v = v.strip()
+    if not v:
+        return None
+    if not v.startswith("https://") or len(v) > 1000:
+        raise ValueError("Некоректне посилання на фото")
+    return v
+
+
+def _clean_text(v, limit: int):
+    if v is None:
+        return v
+    v = v.strip()
+    if len(v) > limit:
+        raise ValueError(f"Текст задовгий (максимум {limit} символів)")
+    return v
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=MAX_CATEGORY_NAME)
+    description: str | None = None
+    banner_image: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _n(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Вкажіть назву категорії")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _d(cls, v):
+        return _clean_text(v, MAX_CATEGORY_DESCRIPTION)
+
+    @field_validator("banner_image")
+    @classmethod
+    def _b(cls, v):
+        return _clean_banner(v)
+
+
+class IntroUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_CATEGORY_NAME)
+    description: str | None = None
+    banner_image: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _t(cls, v):
+        if v is None:
+            return v
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Вкажіть заголовок")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _d(cls, v):
+        return _clean_text(v, MAX_CATEGORY_DESCRIPTION)
+
+    @field_validator("banner_image")
+    @classmethod
+    def _b(cls, v):
+        return _clean_banner(v)
+
+
+@router.get("/categories")
+def admin_categories():
+    """Every category (with its product count, published or not) + the start-view intro."""
+    sb = get_supabase()
+    cats = sb.table("shop_categories").select("*").order("sort_order").execute().data or []
+    rows = sb.table("shop_products").select("category_id").execute().data or []
+    for c in cats:
+        c.setdefault("banner_image", None)
+        c.setdefault("description", "")
+        c["product_count"] = sum(1 for r in rows if r["category_id"] == c["id"])
+    try:
+        res = sb.table("shop_settings").select("*").eq("id", 1).maybe_single().execute()
+        intro = res.data if res and res.data else None
+    except Exception:
+        intro = None   # migration 024 not applied yet
+    return {"categories": cats, "intro": intro}
+
+
+@router.patch("/categories/{category_id}")
+def update_category(category_id: str, body: CategoryUpdate):
+    _require_uuid(category_id, "Category")
+    data = body.model_dump(exclude_unset=True)
+    if "name" in data and data["name"] is None:
+        del data["name"]
+    if "description" in data and data["description"] is None:
+        data["description"] = ""
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    r = get_supabase().table("shop_categories").update(data).eq("id", category_id).execute()
+    if not r.data:
+        raise HTTPException(404, "Category not found")
+    return r.data[0]
+
+
+@router.put("/intro")
+def update_intro(body: IntroUpdate):
+    data = body.model_dump(exclude_unset=True)
+    if "title" in data and data["title"] is None:
+        del data["title"]
+    if "description" in data and data["description"] is None:
+        data["description"] = ""
+    r = get_supabase().table("shop_settings").upsert({"id": 1, **data, "updated_at": _now()}).execute()
+    return r.data[0] if r.data else {"id": 1, **data}
 
 
 # ── Variant groups ──────────────────────────────────────────────────────────
