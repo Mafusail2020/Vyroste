@@ -15,7 +15,7 @@
  */
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -62,16 +62,25 @@ function startServer(indexHtml) {
   }
   return new Promise(resolve => {
     const server = createServer(async (req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
-      const filePath = join(DIST, urlPath)
-      const ext = urlPath.slice(urlPath.lastIndexOf('.'))
-      if (ext && existsSync(filePath)) {
-        res.writeHead(200, { 'Content-Type': types[ext] ?? 'application/octet-stream' })
-        res.end(await readFile(filePath))
-        return
+      try {
+        const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
+        const filePath = join(DIST, urlPath)
+        // Only real files with an extension in the last path segment are served
+        // from disk. Route folders that prerender already wrote (dist/blog/…)
+        // must still get the SPA shell, not be read as files.
+        const name = urlPath.slice(urlPath.lastIndexOf('/') + 1)
+        const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')) : ''
+        if (ext && existsSync(filePath) && statSync(filePath).isFile()) {
+          res.writeHead(200, { 'Content-Type': types[ext] ?? 'application/octet-stream' })
+          res.end(await readFile(filePath))
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html' })
+        res.end(indexHtml)   // SPA fallback so the router renders the route
+      } catch (e) {
+        res.writeHead(500)
+        res.end(String(e))
       }
-      res.writeHead(200, { 'Content-Type': 'text/html' })
-      res.end(indexHtml)   // SPA fallback so the router renders the route
     })
     server.listen(PORT, () => resolve(server))
   })
