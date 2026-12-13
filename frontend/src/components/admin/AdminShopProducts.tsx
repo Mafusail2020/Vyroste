@@ -39,6 +39,8 @@ interface ProductForm {
   category_id: string
   photos: string[]
   tags: string[]
+  /** «Вид» properties for the catalog's category filter. */
+  properties: string[]
   in_stock: boolean
   is_published: boolean
   taste: Taste
@@ -70,6 +72,7 @@ function emptyForm(): ProductForm {
     category_id: '',
     photos: [],
     tags: [],
+    properties: [],
     in_stock: true,
     is_published: true,
     taste: {},
@@ -88,6 +91,7 @@ function formFromProduct(p: ShopProduct): ProductForm {
     category_id: p.category_id ?? '',
     photos: [...p.photos],
     tags: [...p.tags],
+    properties: [...(p.properties ?? [])],
     in_stock: p.in_stock,
     is_published: p.is_published,
     taste: { ...(p.taste ?? {}) },
@@ -126,6 +130,7 @@ export default function AdminShopProducts() {
 
   const [editor, setEditor] = useState<Editor | null>(null)
   const [tagInput, setTagInput] = useState('')
+  const [propInput, setPropInput] = useState('')
   const [uploading, setUploading] = useState(0)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ title?: string; price?: string; variant?: string }>({})
@@ -203,6 +208,7 @@ export default function AdminShopProducts() {
   function openCreate() {
     setEditor({ id: null, form: emptyForm() })
     setTagInput('')
+    setPropInput('')
     setErrors({})
   }
 
@@ -211,6 +217,7 @@ export default function AdminShopProducts() {
     form.variant_attribute = groups.find(g => g.id === form.variant_group)?.attribute ?? ''
     setEditor({ id: p.id, form })
     setTagInput('')
+    setPropInput('')
     setErrors({})
   }
 
@@ -228,6 +235,7 @@ export default function AdminShopProducts() {
       form.variant_attribute = fresh.find(g => g.id === form.variant_group)?.attribute ?? ''
       setEditor({ id: copy.id, form })
       setTagInput('')
+    setPropInput('')
       setErrors({})
       toast.success('Створено прихований варіант — вкажіть його назву й ціну')
     } catch (err) {
@@ -252,6 +260,14 @@ export default function AdminShopProducts() {
 
   function removeTag(tag: string) {
     setEditor(ed => (ed ? { ...ed, form: { ...ed.form, tags: ed.form.tags.filter(t => t !== tag) } } : ed))
+  }
+
+  function addProp(raw: string) {
+    setEditor(ed => (ed ? { ...ed, form: { ...ed.form, properties: addTagTo(ed.form.properties, raw) } } : ed))
+  }
+
+  function removeProp(prop: string) {
+    setEditor(ed => (ed ? { ...ed, form: { ...ed.form, properties: ed.form.properties.filter(t => t !== prop) } } : ed))
   }
 
   function movePhoto(i: number, dir: -1 | 1) {
@@ -314,8 +330,10 @@ export default function AdminShopProducts() {
       return
     }
 
-    // Anything still typed in the tag box counts as a tag.
+    // Anything still typed in the tag / property box counts too.
     const tags = tagInput.trim() ? addTagTo(f.tags, tagInput) : f.tags
+    const properties = propInput.trim() ? addTagTo(f.properties, propInput) : f.properties
+    const hadProperties = !!products.find(x => x.id === editor.id)?.properties?.length
     const body: ProductInput = {
       title,
       description: f.description.trim(),
@@ -324,6 +342,7 @@ export default function AdminShopProducts() {
       category_id: f.category_id || null,
       photos: f.photos,
       tags,
+      ...(properties.length || hadProperties ? { properties } : {}),
       in_stock: f.in_stock,
       is_published: f.is_published,
       taste: f.taste,
@@ -566,6 +585,59 @@ export default function AdminShopProducts() {
                       placeholder="Своя мітка…"
                       className={inputCls} />
                     <button type="button" onClick={() => { addTag(tagInput); setTagInput('') }} disabled={!tagInput.trim()}
+                      className="adm-btn adm-btn-quiet">
+                      Додати
+                    </button>
+                  </div>
+                </div>
+
+                {/* «Вид» properties — the category filter in the shop lists these */}
+                <div className="adm-section">
+                  <div>
+                    <h4 className="text-base font-bold text-adm-heading">Вид <span className="text-sm font-normal text-adm-faint">для фільтра категорії</span></h4>
+                    <p className="adm-caption mt-1">Напр. «Чорниця», «Яблуко», «Липовий». У магазині фільтр «Вид» категорії показує всі такі значення її товарів.</p>
+                  </div>
+                  {editor.form.properties.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {editor.form.properties.map(t => (
+                        <span key={t} className="adm-badge adm-badge-ink pr-1">
+                          {t}
+                          <button type="button" onClick={() => removeProp(t)} aria-label={`Прибрати ${t}`}
+                            className="w-5 h-5 inline-flex items-center justify-center hover:bg-adm-hover hover:text-white">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {(() => {
+                    // Suggest what other products of the same category already use.
+                    const used = editor.form.properties.map(t => t.toLowerCase())
+                    const sugg = [...new Set(products
+                      .filter(x => x.id !== editor.id && (x.category_id ?? '') === editor.form.category_id)
+                      .flatMap(x => x.properties ?? []))]
+                      .filter(t => !used.includes(t.toLowerCase()))
+                      .sort((a, b) => a.localeCompare(b, 'uk'))
+                      .slice(0, 24)
+                    return sugg.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {sugg.map(t => (
+                          <button key={t} type="button" onClick={() => addProp(t)}
+                            className="h-8 px-2.5 border border-dashed border-adm-line text-[13px] text-adm-muted hover:border-adm-ink hover:text-adm-ink transition-colors">
+                            + {t}
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  })()}
+                  <div className="flex gap-2">
+                    <input type="text" value={propInput} onChange={e => setPropInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') { e.preventDefault(); addProp(propInput); setPropInput('') }
+                      }}
+                      placeholder="Новий вид, напр. «Чорниця»…"
+                      className={inputCls} />
+                    <button type="button" onClick={() => { addProp(propInput); setPropInput('') }} disabled={!propInput.trim()}
                       className="adm-btn adm-btn-quiet">
                       Додати
                     </button>

@@ -40,9 +40,16 @@ function readQuery(sp: URLSearchParams): ProductQuery {
     price_max: num(sp.get('max')),
     tags: (sp.get('tags') ?? '').split(',').filter(Boolean),
     units: (sp.get('units') ?? '').split(',').filter(Boolean),
+    props: (sp.get('props') ?? '').split(',').filter(Boolean),
+    tastes: (sp.get('taste') ?? '').split(',').filter(Boolean),
     in_stock: sp.get('stock') === '1',
     sort: sort && sort in SHOP_SORTS ? (sort as ShopSort) : 'new',
   }
+}
+
+/** «Смак» filter options (taste level ≥ 3 of 5), in the order of TASTES. */
+const TASTE_FILTER: Record<string, string> = {
+  sweet: '🍬 Солодке', salty: '🧂 Солоне', sour: '🍋 Кисле', spicy: '🌶️ Гостре', bitter: '☕ Гірке',
 }
 
 function plural(n: number): string {
@@ -139,6 +146,14 @@ export default function ShopPage() {
     update({ units: next.join(',') })
   }
 
+  /** Toggle one value in a comma-separated URL param. */
+  function toggleIn(param: 'props' | 'taste', list: string[] | undefined, value: string) {
+    const cur = list ?? []
+    update({ [param]: (cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value]).join(',') })
+  }
+  const toggleProp = (v: string) => toggleIn('props', query.props, v)
+  const toggleTaste = (v: string) => toggleIn('taste', query.tastes, v)
+
   function toggleTag(tag: string) {
     const tags = query.tags ?? []
     const next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
@@ -158,16 +173,18 @@ export default function ShopPage() {
   }
   for (const t of query.tags ?? []) chips.push({ label: t, clear: () => toggleTag(t) })
   for (const u of query.units ?? []) chips.push({ label: u, clear: () => toggleUnit(u) })
+  for (const x of query.props ?? []) chips.push({ label: x, clear: () => toggleProp(x) })
+  for (const t of query.tastes ?? []) chips.push({ label: TASTE_FILTER[t] ?? t, clear: () => toggleTaste(t) })
   if (query.in_stock) chips.push({ label: 'Є в наявності', clear: () => update({ stock: undefined }) })
 
   const resetAll = () => { setSp(new URLSearchParams(query.sort !== 'new' ? { sort: query.sort! } : {})); setDrawerOpen(false) }
 
   const filters = (
     <FiltersPanel
-      categories={categories}
       facets={facets}
       query={query}
-      onCategory={slug => update({ cat: slug })}
+      onToggleProp={toggleProp}
+      onToggleTaste={toggleTaste}
       onPrice={(min, max) => update({ min, max }, false)}   // auto-applies while typing: keep drawer open
       onToggleTag={toggleTag}
       onInStock={v => update({ stock: v ? '1' : undefined })}
@@ -309,10 +326,10 @@ export default function ShopPage() {
 /* ── Filters sidebar ─────────────────────────────────────────────────────── */
 
 interface FiltersProps {
-  categories: ShopCategory[]
   facets: ShopFacets | null
   query: ProductQuery
-  onCategory: (slug: string | undefined) => void
+  onToggleProp: (v: string) => void
+  onToggleTaste: (v: string) => void
   onPrice: (min: string | undefined, max: string | undefined) => void
   onToggleTag: (tag: string) => void
   onInStock: (v: boolean) => void
@@ -321,59 +338,43 @@ interface FiltersProps {
   onToggleUnit: (unit: string) => void
 }
 
-function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggleTag, onInStock, live, onToggleUnit }: FiltersProps) {
-  const [treeOpen, setTreeOpen] = useState(true)
-  // Categories that have any goods at all (plus the selected one); live count per filters.
-  const visible = categories.filter(c => (c.product_count ?? 0) > 0 || c.slug === query.category)
-  // Missing from live counts = 0 matches; before the first result use the static totals.
-  const catCount = (c: ShopCategory) => (live ? live.categories[c.id] ?? 0 : c.product_count ?? 0)
+/** Left column. Inside a category it starts with that category's own filters
+ *  («Вид» = its products' properties, «Смак»), then the general ones. Categories
+ *  themselves are picked only in the shop header menu. */
+function FiltersPanel({ facets, query, onToggleProp, onToggleTaste, onPrice, onToggleTag, onInStock, live, onToggleUnit }: FiltersProps) {
   // Tags / units: every option that exists, with its live count (0 = greyed out).
   const tagList = live ? Object.keys(live.tags) : (facets?.tags ?? []).map(t => t.tag)
   const unitOrder = (u: string) => { const i = (SHOP_UNITS as readonly string[]).indexOf(u); return i < 0 ? 99 : i }
   const unitList = live ? Object.keys(live.units).sort((a, b) => unitOrder(a) - unitOrder(b)) : []
-
-  const catLink = (on: boolean, empty: boolean) =>
-    `w-full text-left py-3 border-b border-shop-line text-base ${
-      on ? 'text-shop-green font-semibold' : empty ? 'text-shop-muted/50 cursor-default' : 'hover:text-shop-red'
-    }`
+  // Category-specific: the server lists them only when a category is selected.
+  const propList = query.category && live?.properties ? Object.keys(live.properties) : []
+  const tasteList = query.category && live?.tastes ? Object.keys(live.tastes) : []
 
   return (
     <div>
-      {/* «Категорії»: plain links divided by lines */}
-      <div className="pt-1">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Категорії</h2>
-          <button onClick={() => setTreeOpen(o => !o)} aria-expanded={treeOpen} aria-label={treeOpen ? 'Згорнути категорії' : 'Розгорнути категорії'}
-            className="p-1 text-shop-muted hover:text-shop-text">
-            {treeOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-          </button>
-        </div>
-        {treeOpen && (
-          <ul className="mt-2">
-            <li>
-              <button onClick={() => onCategory(undefined)} aria-current={!query.category ? 'true' : undefined}
-                className={catLink(!query.category, false)}>
-                Усі товари
-              </button>
-            </li>
-            {visible.map(c => {
-              const active = query.category === c.slug
-              const n = catCount(c)
-              const empty = n === 0 && !active
-              return (
-                <li key={c.id}>
-                  <button onClick={() => onCategory(c.slug)} aria-current={active ? 'true' : undefined} disabled={empty}
-                    className={catLink(active, empty)}>
-                    {c.name} <span className={empty ? '' : 'text-shop-muted font-normal'}>({n})</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+      <h2 className="mb-1 text-xl font-bold">Фільтри</h2>
 
-      <h2 className="mt-8 mb-1 text-xl font-bold">Фільтри</h2>
+      {propList.length > 0 && (
+        <FilterSection title="Вид">
+          <div className="space-y-1">
+            {propList.map(x => (
+              <Checkbox key={x} checked={query.props?.includes(x) ?? false} onChange={() => onToggleProp(x)}
+                label={x} count={live?.properties?.[x]} />
+            ))}
+          </div>
+        </FilterSection>
+      )}
+
+      {tasteList.length > 0 && (
+        <FilterSection title="Смак">
+          <div className="space-y-1">
+            {tasteList.map(t => (
+              <Checkbox key={t} checked={query.tastes?.includes(t) ?? false} onChange={() => onToggleTaste(t)}
+                label={TASTE_FILTER[t] ?? t} count={live?.tastes?.[t]} />
+            ))}
+          </div>
+        </FilterSection>
+      )}
 
       <FilterSection title="Ціна">
         <PriceFilter

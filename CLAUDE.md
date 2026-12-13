@@ -302,10 +302,17 @@ For every new feature or slice:
     `shopLayout.ts` = `SHOP_WRAP` (centred `max-w-7xl`, aligned with the site header).
     No banner and no breadcrumb (both tried and removed): the page title is a plain bold heading
     under the shop header.
-  - Catalog: title → «Вітрина» (start view only) → left sticky column («Категорії» divided links +
-    «Фільтри», counts in brackets) | right column (sort left + count right,
+  - Catalog: title → «Вітрина» (start view only) → left sticky column «Фільтри» (counts in
+    brackets) | right column (sort left + count right,
     3 large cards per row with gaps, «Показати ще»). No grid-size toggle.
   - `ProductCard` default = centred card (square photo on `shop-cream`, name, price + always-visible
     cart button; only НОВИНКА + «Немає в наявності» labels); `mini` = old flat tile for «Вітрина».
   - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): category names + the
     start-view title.
+  - Category filters: categories are picked only in the shop header menu (no list in the left
+    column). Migration `025_shop_product_properties.sql` adds `shop_products.properties text[]`
+    (free list, e.g. «Чорниця», «Липовий»; admin product form «Вид» with suggestions from the same
+    category; copied to variants). Inside a category the left column starts with «Вид» (that
+    category's properties) and «Смак» (from `taste`, level ≥ `TASTE_FILTER_MIN` = 3), then the
+    general filters. `/products?props=&taste=` (ANY within each); facets `properties` / `tastes`
+    are returned only for a selected category. Seed sets demo properties.

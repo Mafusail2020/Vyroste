@@ -18,6 +18,10 @@ export interface ProductQuery {
   tags?: string[]
   /** «Фасування» — product matches ANY of these units. */
   units?: string[]
+  /** «Вид» — product matches ANY of these properties (category pages). */
+  props?: string[]
+  /** «Смак» — product matches ANY of these tastes at level ≥ 3. */
+  tastes?: string[]
   in_stock?: boolean
   sort?: ShopSort
   page?: number
@@ -30,6 +34,9 @@ export interface LiveFacets {
   categories: Record<string, number>
   tags: Record<string, number>
   units: Record<string, number>
+  /** The selected category's properties / tastes (empty without a category). */
+  properties?: Record<string, number>
+  tastes?: Record<string, number>
 }
 
 export interface ProductPage {
@@ -121,6 +128,8 @@ export async function getProducts(query: ProductQuery): Promise<ProductPage> {
   if (query.price_max != null) params.price_max = query.price_max
   if (query.tags?.length) params.tags = query.tags.join(',')
   if (query.units?.length) params.units = query.units.join(',')
+  if (query.props?.length) params.props = query.props.join(',')
+  if (query.tastes?.length) params.taste = query.tastes.join(',')
   if (query.in_stock) params.in_stock = true
   if (query.sort) params.sort = query.sort
   if (query.page) params.page = query.page

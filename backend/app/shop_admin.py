@@ -167,6 +167,11 @@ class _ProductValidators(BaseModel):
     def _tags(cls, v):
         return _clean_tags(v) if v is not None else v
 
+    @field_validator("properties", check_fields=False)
+    @classmethod
+    def _properties(cls, v):
+        return _clean_tags(v) if v is not None else v
+
     @field_validator("variant_group", check_fields=False, mode="before")
     @classmethod
     def _variant_group(cls, v):
@@ -212,6 +217,7 @@ class ProductCreate(_ProductValidators):
     category_id: str | None = None
     photos: list[str] = []
     tags: list[str] = []
+    properties: list[str] = []
     in_stock: bool = True
     is_published: bool = False
     taste: dict[str, int | None] = {}
@@ -227,6 +233,7 @@ class ProductUpdate(_ProductValidators):
     category_id: str | None = None
     photos: list[str] | None = None
     tags: list[str] | None = None
+    properties: list[str] | None = None
     in_stock: bool | None = None
     is_published: bool | None = None
     taste: dict[str, int | None] | None = None
@@ -287,7 +294,7 @@ def create_product(body: ProductCreate):
     data = body.model_dump()
     # Optional columns (migrations 021/022) only when used, so creating
     # products keeps working before those migrations are applied.
-    for k, empty in (("taste", {}), ("variant_group", None), ("variant_label", "")):
+    for k, empty in (("taste", {}), ("variant_group", None), ("variant_label", ""), ("properties", [])):
         if data.get(k) == empty:
             data.pop(k)
     r = sb.table("shop_products").insert(data).execute()
@@ -541,7 +548,8 @@ def create_variant_copy(product_id: str, body: VariantCopyBody = VariantCopyBody
         sb.table("shop_products").update({"variant_group": group, "updated_at": _now()}).eq("id", product_id).execute()
 
     copy = {k: src.get(k) for k in (
-        "category_id", "title", "description", "price", "unit", "photos", "tags", "in_stock", "taste")}
+        "category_id", "title", "description", "price", "unit", "photos", "tags", "in_stock", "taste", "properties")}
+    copy = {k: v for k, v in copy.items() if v is not None}   # columns missing before a migration
     copy.update({"variant_group": group, "variant_label": "", "is_published": False})
     r = sb.table("shop_products").insert(copy).execute()
     if not r.data:

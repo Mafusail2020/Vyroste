@@ -45,6 +45,8 @@ export interface ProductInput {
   category_id: string | null
   photos: string[]
   tags: string[]
+  /** Omitted when empty and never set (keeps saving working before migration 025). */
+  properties?: string[]
   in_stock: boolean
   is_published: boolean
   taste: Taste

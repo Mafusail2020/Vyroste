@@ -71,6 +71,8 @@ export interface ShopProduct {
   unit: ShopUnit
   photos: string[]
   tags: string[]
+  /** «Вид» properties for the category filter, e.g. «Чорниця» (migration 025; absent before it). */
+  properties?: string[]
   in_stock: boolean
   is_published: boolean
   /** Empty object when the admin set no taste. */
