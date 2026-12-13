@@ -1,6 +1,6 @@
 /* «Магазин» catalog, laid out like francis-miot.com: shop header (search + category
- * menu), breadcrumb, banner with the page title, then two columns — categories +
- * filters on the left, text · sort/count · 3-column grid on the right.
+ * menu), breadcrumb, page title, then two columns — categories + filters on the
+ * left, text · sort/count · 3-column grid on the right.
  * All filters live in the URL (?q=&cat=&min=&max=&tags=&units=&stock=1&sort=)
  * so the Back button and shared links keep them. */
 import { useEffect, useState } from 'react'
@@ -12,7 +12,6 @@ import ProductCard from '../components/shop/ProductCard'
 import ShowcaseRows from '../components/shop/ShowcaseRows'
 import ShopHeader from '../components/shop/ShopHeader'
 import Breadcrumbs, { type Crumb } from '../components/shop/Breadcrumbs'
-import CategoryHero from '../components/shop/CategoryHero'
 import BackToTop from '../components/shop/BackToTop'
 import { SHOP_WRAP, SITE_HEADER_PX } from '../components/shop/shopLayout'
 import {
@@ -178,7 +177,7 @@ export default function ShopPage() {
     />
   )
 
-  // Page heading: a search shows its own title; otherwise the category (or start view) banner.
+  // Page heading: the search, the category, or the start-view title.
   const searching = !!query.q
   const startView = chips.length === 0
   const crumbs: Crumb[] = [{ label: 'Магазин', to: '/shop' }]
@@ -200,17 +199,11 @@ export default function ShopPage() {
       />
       <Breadcrumbs items={crumbs} />
 
-      {searching ? (
-        <div className={`${SHOP_WRAP} pt-8`}>
-          <h1 className="text-2xl md:text-3xl font-bold">Результати пошуку «{query.q}»</h1>
-        </div>
-      ) : (
-        <CategoryHero
-          title={activeCat ? activeCat.name : intro?.title ?? 'Магазин'}
-          image={activeCat ? activeCat.banner_image : intro?.banner_image}
-          emoji={activeCat?.emoji}
-        />
-      )}
+      <div className={`${SHOP_WRAP} pt-8`}>
+        <h1 className="text-2xl md:text-3xl font-bold">
+          {searching ? `Результати пошуку «${query.q}»` : activeCat ? activeCat.name : intro?.title ?? 'Магазин'}
+        </h1>
+      </div>
 
       <div className={SHOP_WRAP}>
         {/* «Вітрина»: curated rows — only on the start view, hidden while searching/filtering */}

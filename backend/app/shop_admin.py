@@ -346,13 +346,8 @@ def delete_product(product_id: str):
     return Response(status_code=204)
 
 
-UPLOAD_FOLDERS = {"products", "banners"}
-
-
 @router.post("/upload")
-async def upload_image(file: UploadFile = File(...), folder: str = Query("products")):
-    if folder not in UPLOAD_FOLDERS:
-        raise HTTPException(400, "Unknown folder")
+async def upload_image(file: UploadFile = File(...)):
     content_type = (file.content_type or "").lower()
     if not content_type.startswith("image/"):
         raise HTTPException(400, "Можна завантажувати лише зображення")
@@ -365,7 +360,7 @@ async def upload_image(file: UploadFile = File(...), folder: str = Query("produc
     ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if not re.fullmatch(r"[a-z0-9]{2,5}", ext):
         ext = _IMAGE_EXT_BY_TYPE.get(content_type, "jpg")
-    path = f"{folder}/{uuid.uuid4().hex}.{ext}"
+    path = f"products/{uuid.uuid4().hex}.{ext}"
 
     sb = get_supabase()
     try:
@@ -377,21 +372,10 @@ async def upload_image(file: UploadFile = File(...), folder: str = Query("produc
     return {"url": sb.storage.from_(IMAGE_BUCKET).get_public_url(path)}
 
 
-# ── Categories + start-view intro (banner, description) ────────────────────
+# ── Categories + start-view intro (title, description) ─────────────────────
 
 MAX_CATEGORY_NAME = 60
 MAX_CATEGORY_DESCRIPTION = 1500
-
-
-def _clean_banner(v):
-    if v is None:
-        return None
-    v = v.strip()
-    if not v:
-        return None
-    if not v.startswith("https://") or len(v) > 1000:
-        raise ValueError("Некоректне посилання на фото")
-    return v
 
 
 def _clean_text(v, limit: int):
@@ -406,7 +390,6 @@ def _clean_text(v, limit: int):
 class CategoryUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=MAX_CATEGORY_NAME)
     description: str | None = None
-    banner_image: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -423,16 +406,10 @@ class CategoryUpdate(BaseModel):
     def _d(cls, v):
         return _clean_text(v, MAX_CATEGORY_DESCRIPTION)
 
-    @field_validator("banner_image")
-    @classmethod
-    def _b(cls, v):
-        return _clean_banner(v)
-
 
 class IntroUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=MAX_CATEGORY_NAME)
     description: str | None = None
-    banner_image: str | None = None
 
     @field_validator("title")
     @classmethod
@@ -449,11 +426,6 @@ class IntroUpdate(BaseModel):
     def _d(cls, v):
         return _clean_text(v, MAX_CATEGORY_DESCRIPTION)
 
-    @field_validator("banner_image")
-    @classmethod
-    def _b(cls, v):
-        return _clean_banner(v)
-
 
 @router.get("/categories")
 def admin_categories():
@@ -462,7 +434,6 @@ def admin_categories():
     cats = sb.table("shop_categories").select("*").order("sort_order").execute().data or []
     rows = sb.table("shop_products").select("category_id").execute().data or []
     for c in cats:
-        c.setdefault("banner_image", None)
         c.setdefault("description", "")
         c["product_count"] = sum(1 for r in rows if r["category_id"] == c["id"])
     try:

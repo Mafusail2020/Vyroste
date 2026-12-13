@@ -291,20 +291,19 @@ For every new feature or slice:
     PageHead, Section, Stat, Empty, Confirm, Toggle, SkeletonRows, Spinner, AdminGate.
   - Newsletter preview keeps the real email look (green brand), since it previews the sent email.
 - [x] Slice 24 — Shop layout like francis-miot.com (structure only; our palette stays)
-  - Migration: `backend/migrations/024_shop_category_meta.sql` (`shop_categories.banner_image` +
-    `description`; singleton `shop_settings` id=1 = banner/title/text of the «Усі товари» start view).
-    Seed: `python scripts/seed_shop.py` fills demo banners (from demo product photos) + texts;
-    `--remove` clears banners that point at demo photos.
+  - Migration: `backend/migrations/024_shop_category_meta.sql` (`shop_categories.description`;
+    singleton `shop_settings` id=1 = title + text of the «Усі товари» start view).
+    Seed: `python scripts/seed_shop.py` fills demo category texts + start-view title/text.
   - API: public `GET /api/shop/intro`; admin `GET /api/shop/admin/categories` (+ intro),
-    `PATCH .../categories/{id}`, `PUT .../intro`; `POST .../upload?folder=banners`.
+    `PATCH .../categories/{id}`, `PUT .../intro`.
   - Shared shop chrome (`components/shop/`): `ShopHeader` (search always visible + Обране + Кошик,
     then shop categories as a menu) and `Breadcrumbs` on catalog, product, cart and favourites;
-    `CategoryHero` (full-width banner + title box), `BackToTop`; `shopLayout.ts` = `SHOP_WRAP`
-    (centred `max-w-7xl`, aligned with the site header).
-  - Catalog: banner → «Вітрина» (start view only) → left sticky column («Категорії» divided links +
+    `BackToTop`; `shopLayout.ts` = `SHOP_WRAP` (centred `max-w-7xl`, aligned with the site header).
+    No banner (tried and removed): the page title is a plain bold heading under the breadcrumb.
+  - Catalog: title → «Вітрина» (start view only) → left sticky column («Категорії» divided links +
     «Фільтри», counts in brackets) | right column (category text, sort left + count right,
     3 large cards per row with gaps, «Показати ще»). No grid-size toggle.
   - `ProductCard` default = centred card (square photo on `shop-cream`, name, price + always-visible
     cart button; only НОВИНКА + «Немає в наявності» labels); `mini` = old flat tile for «Вітрина».
-  - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): banner upload/preview,
-    name/title and text per category + start view.
+  - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): name/title and text per
+    category + start view.

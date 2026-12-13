@@ -108,14 +108,14 @@ async def list_categories():
     return cats
 
 
-INTRO_DEFAULT = {"banner_image": None, "title": "Магазин", "description": ""}
+INTRO_DEFAULT = {"title": "Магазин", "description": ""}
 
 
 @router.get("/intro")
 async def intro():
-    """Banner + text for the «Усі товари» start view (defaults before migration 024)."""
+    """Title + text for the «Усі товари» start view (defaults before migration 024)."""
     try:
-        res = get_supabase().table("shop_settings").select("banner_image,title,description").eq("id", 1).maybe_single().execute()
+        res = get_supabase().table("shop_settings").select("title,description").eq("id", 1).maybe_single().execute()
     except Exception:
         return INTRO_DEFAULT
     return {**INTRO_DEFAULT, **(res.data if res and res.data else {})}

@@ -52,14 +52,12 @@ export interface ShopCategory {
   sort_order: number
   /** Published products in category — present on GET /api/shop/categories. */
   product_count?: number
-  /** Banner photo + text above the grid (migration 024; absent before it). */
-  banner_image?: string | null
+  /** Text above the grid (migration 024; absent before it). */
   description?: string
 }
 
-/** Banner + text of the «Усі товари» start view. */
+/** Title + text of the «Усі товари» start view. */
 export interface ShopIntro {
-  banner_image: string | null
   title: string
   description: string
 }

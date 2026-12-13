@@ -234,64 +234,44 @@ def seed_showcase(sb) -> None:
     print(f"Filled {n} showcase section(s).")
 
 
-# Category banner (first photo of the named product) + text above the grid (migration 024).
-DEMO_CATEGORY_META = {
-    "varennia": ("Абрикосовий джем", "Варимо невеликими партіями з садових ягід і фруктів — без загусників і консервантів. "
-                 "Ягоди залишаються цілими, а сироп густим. Більшість варення є у двох обʼємах: 0,5 і 1 л."),
-    "solodoshchi": ("Цукати", "Домашні солодощі до чаю: горіхи в меду, цукати, пастила. "
-                    "Тільки натуральні фрукти, мед і трохи цукру."),
-    "ovochi": ("Часник", "Овочі з наших грядок — вирощені без хімічних добрив. Збираємо під замовлення, тож вони завжди свіжі."),
-    "frukty": ("Яблука", "Сезонні фрукти та ягоди з власного саду, а також сушені — на зиму."),
-    "solinnia": ("Огірки", "Соління й консервація за бабусиними рецептами: хрусткі огірки, квашена капуста, аджика. "
-                 "Закриваємо в скляні банки, без оцтової есенції."),
-    "med": ("Мед гречаний", "Мед з нашої пасіки: липовий, гречаний, різнотравʼя. Не нагріваємо і не розбавляємо."),
-    "travy": ("Сушена м", "Трави й чаї, зібрані в Карпатах і висушені в тіні, щоб зберегти аромат."),
-    "inshe": ("Набір", "Подарункові набори та все, що не влізло в інші розділи."),
+# Text above the grid per category + the start view (migration 024).
+DEMO_CATEGORY_TEXT = {
+    "varennia": "Варимо невеликими партіями з садових ягід і фруктів — без загусників і консервантів. "
+                "Ягоди залишаються цілими, а сироп густим. Більшість варення є у двох обʼємах: 0,5 і 1 л.",
+    "solodoshchi": "Домашні солодощі до чаю: горіхи в меду, цукати, пастила. "
+                   "Тільки натуральні фрукти, мед і трохи цукру.",
+    "ovochi": "Овочі з наших грядок — вирощені без хімічних добрив. Збираємо під замовлення, тож вони завжди свіжі.",
+    "frukty": "Сезонні фрукти та ягоди з власного саду, а також сушені — на зиму.",
+    "solinnia": "Соління й консервація за бабусиними рецептами: хрусткі огірки, квашена капуста, аджика. "
+                "Закриваємо в скляні банки, без оцтової есенції.",
+    "med": "Мед з нашої пасіки: липовий, гречаний, різнотравʼя. Не нагріваємо і не розбавляємо.",
+    "travy": "Трави й чаї, зібрані в Карпатах і висушені в тіні, щоб зберегти аромат.",
+    "inshe": "Подарункові набори та все, що не влізло в інші розділи.",
 }
-DEMO_INTRO = ("Полуничне варення", "Магазин домашніх смаколиків",
+DEMO_INTRO = ("Магазин домашніх смаколиків",
               "Варення, соління, мед і солодощі, зроблені вдома невеликими партіями — так, як робили наші бабусі. "
               "Доставляємо Новою Поштою та Укрпоштою по всій Україні.")
 
 
-def _demo_photo(prods: list[dict], title_prefix: str) -> str | None:
-    for p in prods:
-        if p["title"].startswith(title_prefix) and p.get("photos"):
-            return p["photos"][0]
-    return None
-
-
-def seed_category_meta(sb) -> None:
-    """Fill empty category banners/descriptions and the start-view intro (needs migration 024)."""
+def seed_category_text(sb) -> None:
+    """Fill empty category texts and the start-view title/text (needs migration 024)."""
     try:
-        cats = sb.table("shop_categories").select("id,slug,banner_image,description").execute().data or []
+        cats = sb.table("shop_categories").select("id,slug,description").execute().data or []
         intro = sb.table("shop_settings").select("*").eq("id", 1).maybe_single().execute()
     except Exception:
-        print("Skipping category banners — run migrations/024_shop_category_meta.sql first.")
+        print("Skipping category texts — run migrations/024_shop_category_meta.sql first.")
         return
-    prods = sb.table("shop_products").select("title,photos").execute().data or []
     n = 0
     for c in cats:
-        meta = DEMO_CATEGORY_META.get(c["slug"])
-        if not meta:
-            continue
-        patch = {}
-        if not c.get("banner_image") and (url := _demo_photo(prods, meta[0])):
-            patch["banner_image"] = url
-        if not c.get("description"):
-            patch["description"] = meta[1]
-        if patch:
-            sb.table("shop_categories").update(patch).eq("id", c["id"]).execute()
+        text = DEMO_CATEGORY_TEXT.get(c["slug"])
+        if text and not c.get("description"):
+            sb.table("shop_categories").update({"description": text}).eq("id", c["id"]).execute()
             n += 1
     row = intro.data if intro and intro.data else {}
-    patch = {}
-    if not row.get("banner_image") and (url := _demo_photo(prods, DEMO_INTRO[0])):
-        patch["banner_image"] = url
-    if not row.get("description"):
-        patch["title"] = DEMO_INTRO[1]
-        patch["description"] = DEMO_INTRO[2]
-    if patch:
-        sb.table("shop_settings").upsert({"id": 1, **patch}).execute()
-    print(f"Filled banner/text for {n} categor(ies){' + start view' if patch else ''}.")
+    start_view = not row.get("description")
+    if start_view:
+        sb.table("shop_settings").upsert({"id": 1, "title": DEMO_INTRO[0], "description": DEMO_INTRO[1]}).execute()
+    print(f"Filled text for {n} categor(ies){' + start view' if start_view else ''}.")
 
 
 def remove_demo(sb) -> None:
@@ -310,12 +290,6 @@ def remove_demo(sb) -> None:
             sb.storage.from_("shop-images").remove(files)
     except Exception as e:
         print(f"(could not clean demo photos: {e})")
-    # Demo banners reuse demo product photos — clear them so no banner points at a deleted file.
-    try:
-        sb.table("shop_categories").update({"banner_image": None}).like("banner_image", "%/products/demo-%").execute()
-        sb.table("shop_settings").update({"banner_image": None}).like("banner_image", "%/products/demo-%").execute()
-    except Exception:
-        pass   # migration 024 not applied
     print(f"Removed {len(orders)} demo order(s), {len(products)} demo product(s), {len(files)} demo photo(s).")
 
 
@@ -348,7 +322,7 @@ def main(dry_run: bool) -> None:
         seed_tastes(sb)
         seed_variants(sb)
         seed_showcase(sb)
-        seed_category_meta(sb)
+        seed_category_text(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 
