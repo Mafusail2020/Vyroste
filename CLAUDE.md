@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Monorepo with two separate apps:
 
 - `frontend/` — React 19 + TypeScript + Vite + Tailwind v4 + React Router v7
-- `backend/` — Python 3.10 + FastAPI + Supabase client
+- `backend/` — Python 3.12 (prod on Render; 3.10+ works locally) + FastAPI + Supabase client
 
 ## Frontend Commands
 
@@ -316,3 +316,18 @@ For every new feature or slice:
     category's properties) and «Смак» (from `taste`, level ≥ `TASTE_FILTER_MIN` = 3), then the
     general filters. `/products?props=&taste=` (ANY within each); facets `properties` / `tastes`
     are returned only for a selected category. Seed sets demo properties.
+- [x] Slice 25 — Hosting: frontend on HOSTiQ HQ20 + backend on Render free
+  - Runbook: `docs/deploy.md` (one-time setup, cron lines, deploy flow, troubleshooting).
+  - Backend: `render.yaml` Blueprint (Frankfurt, free, Python 3.12, root `backend/`, auto-deploy on
+    push to `main`). Free instances sleep after 15 idle min → `RUN_SCHEDULER=false` there and HQ20
+    cPanel cron calls `POST /api/jobs/{gdd|newsletter|expire_premium}` (`app/jobs.py`, header
+    `X-Jobs-Secret` = `JOBS_SECRET`, 202 + background thread, no overlap per job). The 5-minute
+    newsletter call doubles as the keep-awake ping. Locally the in-app APScheduler still runs.
+  - Email: `app/email.py` sends via the SendPulse HTTPS API when `SENDPULSE_API_ID/SECRET` are set
+    (Render free blocks SMTP ports); SMTP stays as the fallback for local dev.
+  - `settings.site_url` (first `FRONTEND_ORIGIN` entry) is used for every link in emails/payments;
+    `settings.frontend_origins` (full list) is only the CORS allow-list.
+  - Frontend: `frontend/public/.htaccess` (HTTPS + www→bare redirect, prerendered `route/index.html`
+    served without slash redirects, SPA fallback, immutable `/assets` cache).
+    `.github/workflows/deploy-frontend.yml` builds + prerenders on push to `main` (wakes the API
+    first) and uploads `dist/` to HQ20 over FTPS.

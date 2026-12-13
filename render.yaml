@@ -1,0 +1,45 @@
+# Render Blueprint — backend API (FastAPI) on Render's free plan.
+# Render dashboard → New → Blueprint → pick this repo. Values marked
+# `sync: false` are prompted for on first deploy (never committed).
+# Runbook: docs/deploy.md
+services:
+  - type: web
+    name: vyroste-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Free instances sleep when idle → the in-app scheduler is off; HQ20 cPanel
+      # cron calls POST /api/jobs/{name} with header X-Jobs-Secret instead.
+      - key: RUN_SCHEDULER
+        value: "false"
+      - key: JOBS_SECRET
+        generateValue: true
+      # First entry = public site URL used in email/payment links.
+      - key: FRONTEND_ORIGIN
+        value: https://vyroste.com.ua
+      - key: BACKEND_ORIGIN
+        value: https://api.vyroste.com.ua
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: WAYFORPAY_MERCHANT_ACCOUNT
+        sync: false
+      - key: WAYFORPAY_MERCHANT_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Render free blocks outbound SMTP → email goes through the SendPulse HTTPS API.
+      - key: SENDPULSE_API_ID
+        sync: false
+      - key: SENDPULSE_API_SECRET
+        sync: false
