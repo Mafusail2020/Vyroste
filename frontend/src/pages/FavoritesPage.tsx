@@ -4,11 +4,16 @@ import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
-import ShopCartButton from '../components/shop/ShopCartButton'
 import { FAVORITES_PATH } from '../components/shop/ShopFavoritesButton'
+import ShopHeader from '../components/shop/ShopHeader'
+import Breadcrumbs from '../components/shop/Breadcrumbs'
+import BackToTop from '../components/shop/BackToTop'
+import { SHOP_WRAP } from '../components/shop/shopLayout'
 import { useFavorites } from '../contexts/FavoritesContext'
 import { getCategories, getProductsByIds } from '../lib/shop'
 import type { ShopProduct } from '../lib/shopTypes'
+
+const GRID = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 md:gap-x-6 gap-y-10'
 
 export default function FavoritesPage() {
   const fav = useFavorites()
@@ -46,17 +51,10 @@ export default function FavoritesPage() {
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
       <Seo title="Обране" path={FAVORITES_PATH} />
-      <div className="px-4 md:px-8 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav className="text-sm" aria-label="Навігація">
-            <Link to="/shop" className="text-shop-muted hover:text-shop-red">Магазин</Link>
-            <span className="mx-2 text-shop-muted">›</span>
-            <span>Обране</span>
-          </nav>
-          <ShopCartButton />
-        </div>
-        <h1 className="mt-4 text-2xl md:text-[28px]">Обране {fav.count > 0 && <span className="text-shop-muted">({fav.count})</span>}</h1>
-      </div>
+      <ShopHeader />
+      <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Обране' }]} />
+      <div className={`${SHOP_WRAP} pt-8 pb-16`}>
+        <h1 className="mb-8 text-2xl md:text-3xl font-bold">Обране {fav.count > 0 && <span className="text-shop-muted font-normal">({fav.count})</span>}</h1>
 
       {fav.count === 0 ? (
         <div className="py-20 px-6 text-center">
@@ -68,21 +66,23 @@ export default function FavoritesPage() {
           </Link>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[87.5rem]:grid-cols-5 border-t-2 border-shop-divider">
-          {fav.ids.slice(0, 5).map(id => (
-            <div key={id} className="border-r-2 border-b-2 border-shop-divider p-4 animate-pulse">
-              <div className="h-52 bg-gray-100 rounded" />
-              <div className="mt-3 h-4 bg-gray-100 rounded w-5/6" />
+        <div className={GRID}>
+          {fav.ids.slice(0, 4).map(id => (
+            <div key={id} className="animate-pulse">
+              <div className="aspect-square bg-gray-100" />
+              <div className="mt-4 mx-auto h-4 bg-gray-100 rounded w-5/6" />
             </div>
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[87.5rem]:grid-cols-5 border-t-2 border-shop-divider">
+        <div className={GRID}>
           {items.map(p => (
             <ProductCard key={p.id} product={p} emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
           ))}
         </div>
       )}
+      </div>
+      <BackToTop />
     </div>
   )
 }

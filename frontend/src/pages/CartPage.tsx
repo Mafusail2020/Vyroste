@@ -8,6 +8,9 @@ import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import QtyStepper from '../components/shop/QtyStepper'
 import { CART_PATH } from '../components/shop/ShopCartButton'
+import ShopHeader from '../components/shop/ShopHeader'
+import Breadcrumbs from '../components/shop/Breadcrumbs'
+import { SHOP_WRAP } from '../components/shop/shopLayout'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { apiErrorMessage, checkout, getProductsByIds, submitPaymentForm } from '../lib/shop'
@@ -130,14 +133,18 @@ export default function CartPage() {
 
   if (cart.lines.length === 0) {
     return (
-      <div className="bg-white min-h-[calc(100vh-97px)] px-6 py-24 text-center text-shop-text">
+      <div className="bg-white min-h-[calc(100vh-97px)] text-center text-shop-text">
         <Seo title="Кошик" path={CART_PATH} />
+        <ShopHeader />
+        <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Кошик' }]} />
+        <div className="px-6 py-24">
         <ShoppingCart className="mx-auto w-16 h-16 text-shop-line" aria-hidden="true" />
         <h1 className="mt-4 text-2xl font-bold">Кошик порожній</h1>
         <p className="mt-2 text-base text-shop-muted">Загляньте в магазин — там багато смачного.</p>
         <Link to="/shop" className="mt-6 inline-flex h-14 items-center px-8 rounded-lg bg-shop-green text-lg text-white font-bold hover:bg-shop-green-dark">
           До магазину
         </Link>
+        </div>
       </div>
     )
   }
@@ -148,14 +155,12 @@ export default function CartPage() {
     }`
 
   return (
-    <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text px-4 md:px-8 py-6 *:max-w-6xl *:mx-auto">
+    <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
       <Seo title="Кошик" path={CART_PATH} />
-      <nav className="text-sm text-shop-muted mb-2" aria-label="Навігація">
-        <Link to="/shop" className="hover:text-shop-red">Магазин</Link>
-        <span className="mx-2">›</span>
-        <span className="text-shop-text">Кошик</span>
-      </nav>
-      <h1 className="text-2xl md:text-[28px]">Оформлення замовлення</h1>
+      <ShopHeader />
+      <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Кошик' }]} />
+      <div className={`${SHOP_WRAP} pt-8 pb-16`}>
+      <h1 className="text-2xl md:text-3xl font-bold">Оформлення замовлення</h1>
 
       <form onSubmit={pay} noValidate className="mt-6 grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-6">
@@ -267,6 +272,7 @@ export default function CartPage() {
           </Link>
         </aside>
       </form>
+      </div>
     </div>
   )
 }

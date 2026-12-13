@@ -86,11 +86,12 @@ export default function SearchBox({ value, onChange, onSearch }: Props) {
             onChange={e => { onChange(e.target.value); setOpen(true) }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKey}
-            className="w-full h-full pl-12 pr-4 bg-transparent text-base outline-none"
+            className="w-full h-full pl-11 sm:pl-12 pr-3 sm:pr-4 bg-transparent text-base outline-none"
           />
         </label>
-        <button type="submit" className="shrink-0 px-7 bg-shop-green text-white text-base hover:bg-shop-green-dark transition-colors">
-          Знайти
+        <button type="submit" aria-label="Знайти" className="shrink-0 px-4 sm:px-7 bg-shop-green text-white text-base hover:bg-shop-green-dark transition-colors">
+          <span className="hidden sm:inline">Знайти</span>
+          <Search className="sm:hidden w-5 h-5" aria-hidden="true" />
         </button>
       </div>
 

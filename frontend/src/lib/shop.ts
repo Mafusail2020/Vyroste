@@ -1,6 +1,6 @@
 /** Public shop API (catalog, checkout, buyer orders). Types live in shopTypes.ts. */
 import api from './api'
-import type { DeliveryMethod, OrderStatus, PaymentStatus, ShopCategory, ShopOrder, ShopProduct, ShopTile } from './shopTypes'
+import type { DeliveryMethod, OrderStatus, PaymentStatus, ShopCategory, ShopIntro, ShopOrder, ShopProduct, ShopTile } from './shopTypes'
 
 export const SHOP_SORTS = {
   new: 'Новинки',
@@ -93,8 +93,20 @@ export interface OrderStatusInfo {
   total: number
 }
 
-export async function getCategories(): Promise<ShopCategory[]> {
-  return (await api.get<ShopCategory[]>('/api/shop/categories')).data
+// The shop header and the page both need categories: share one request per minute.
+const CATEGORIES_TTL_MS = 60_000
+let categoriesCache: { at: number; promise: Promise<ShopCategory[]> } | null = null
+
+export function getCategories(): Promise<ShopCategory[]> {
+  if (categoriesCache && Date.now() - categoriesCache.at < CATEGORIES_TTL_MS) return categoriesCache.promise
+  const promise = api.get<ShopCategory[]>('/api/shop/categories').then(r => r.data)
+  categoriesCache = { at: Date.now(), promise }
+  promise.catch(() => { categoriesCache = null })
+  return promise
+}
+
+export async function getIntro(): Promise<ShopIntro> {
+  return (await api.get<ShopIntro>('/api/shop/intro')).data
 }
 
 export async function getFacets(): Promise<ShopFacets> {
