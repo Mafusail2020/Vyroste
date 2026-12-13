@@ -16,10 +16,20 @@ export interface ProductQuery {
   price_min?: number
   price_max?: number
   tags?: string[]
+  /** «Фасування» — product matches ANY of these units. */
+  units?: string[]
   in_stock?: boolean
   sort?: ShopSort
   page?: number
   per_page?: number
+}
+
+/** Live facet counts: tiles the shopper would get by picking each option,
+ *  given their other filters. Keys: category id / tag / unit. */
+export interface LiveFacets {
+  categories: Record<string, number>
+  tags: Record<string, number>
+  units: Record<string, number>
 }
 
 export interface ProductPage {
@@ -27,6 +37,12 @@ export interface ProductPage {
   total: number
   page: number
   per_page: number
+  facets?: LiveFacets
+}
+
+export interface SuggestResult {
+  items: ShopTile[]
+  total: number
 }
 
 export interface ShopFacets {
@@ -92,11 +108,17 @@ export async function getProducts(query: ProductQuery): Promise<ProductPage> {
   if (query.price_min != null) params.price_min = query.price_min
   if (query.price_max != null) params.price_max = query.price_max
   if (query.tags?.length) params.tags = query.tags.join(',')
+  if (query.units?.length) params.units = query.units.join(',')
   if (query.in_stock) params.in_stock = true
   if (query.sort) params.sort = query.sort
   if (query.page) params.page = query.page
   if (query.per_page) params.per_page = query.per_page
   return (await api.get<ProductPage>('/api/shop/products', { params })).data
+}
+
+/** Live search suggestions (title/description/tags), best matches first. */
+export async function suggest(q: string, signal?: AbortSignal): Promise<SuggestResult> {
+  return (await api.get<SuggestResult>('/api/shop/suggest', { params: { q, limit: 8 }, signal })).data
 }
 
 export async function getProductsByIds(ids: string[]): Promise<ShopProduct[]> {
