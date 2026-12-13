@@ -49,7 +49,7 @@ function readQuery(sp: URLSearchParams): ProductQuery {
 
 /** «Смак» filter options (taste level ≥ 3 of 5), in the order of TASTES. */
 const TASTE_FILTER: Record<string, string> = {
-  sweet: '🍬 Солодке', salty: '🧂 Солоне', sour: '🍋 Кисле', spicy: '🌶️ Гостре', bitter: '☕ Гірке',
+  sweet: 'Солодке', salty: 'Солоне', sour: 'Кисле', spicy: 'Гостре', bitter: 'Гірке',
 }
 
 function plural(n: number): string {
