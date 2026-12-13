@@ -6,6 +6,7 @@ import api from '../lib/api'
 import AdminShopProducts from '../components/admin/AdminShopProducts'
 import AdminShopOrders from '../components/admin/AdminShopOrders'
 import AdminShowcase from '../components/admin/AdminShowcase'
+import AdminShopCategories from '../components/admin/AdminShopCategories'
 import {
   AdminGate, AdminShell, Confirm, Empty, PageHead, Section, SkeletonRows, Spinner, Stat,
   type AdminTab,
@@ -963,6 +964,7 @@ export default function AdminPage() {
       {activeTab === 'shop_products' && <AdminShopProducts />}
       {activeTab === 'shop_orders' && <AdminShopOrders />}
       {activeTab === 'shop_showcase' && <AdminShowcase />}
+      {activeTab === 'shop_categories' && <AdminShopCategories />}
     </AdminShell>
   )
 }

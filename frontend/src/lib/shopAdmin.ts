@@ -3,7 +3,7 @@
  * Every call requires an admin bearer token (attached by the axios instance).
  */
 import api from './api'
-import type { OrderStatus, ShopCategory, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
+import type { OrderStatus, ShopCategory, ShopIntro, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
 
 export interface VariantGroup {
   id: string
@@ -79,14 +79,44 @@ export async function deleteProduct(id: string): Promise<void> {
   await api.delete(`${BASE}/products/${encodeURIComponent(id)}`)
 }
 
-/** Upload one product photo → public URL (Supabase Storage `shop-images`). */
-export async function uploadProductPhoto(file: File): Promise<string> {
+/** Upload one photo → public URL (Supabase Storage `shop-images/<folder>/`). */
+export async function uploadProductPhoto(file: File, folder: 'products' | 'banners' = 'products'): Promise<string> {
   const fd = new FormData()
   fd.append('file', file)
   const r = await api.post<{ url: string }>(`${BASE}/upload`, fd, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    params: { folder },
   })
   return r.data.url
+}
+
+/* ── Categories + start-view intro (banner, text) ── */
+
+export interface AdminCategory extends ShopCategory {
+  banner_image: string | null
+  description: string
+  /** All products in it, published or not. */
+  product_count: number
+}
+
+export interface CategoryMetaPatch {
+  name?: string
+  title?: string
+  description?: string
+  banner_image?: string | null
+}
+
+/** `intro` is null until migration 024 is applied. */
+export async function getAdminCategories(): Promise<{ categories: AdminCategory[]; intro: ShopIntro | null }> {
+  return (await api.get<{ categories: AdminCategory[]; intro: ShopIntro | null }>(`${BASE}/categories`)).data
+}
+
+export async function updateCategory(id: string, patch: CategoryMetaPatch): Promise<AdminCategory> {
+  return (await api.patch<AdminCategory>(`${BASE}/categories/${encodeURIComponent(id)}`, patch)).data
+}
+
+export async function updateIntro(patch: CategoryMetaPatch): Promise<ShopIntro> {
+  return (await api.put<ShopIntro>(`${BASE}/intro`, patch)).data
 }
 
 /* ── Orders ─────────────────────────────────────────────────────────────── */
