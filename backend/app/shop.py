@@ -541,7 +541,7 @@ async def checkout(body: CheckoutBody, current_user: dict | None = Depends(get_c
         ["merchantDomainName", settings.wayforpay_merchant_domain],
         ["merchantTransactionSecureType", "AUTO"],
         ["language", "UA"],
-        ["returnUrl", f"{settings.frontend_origin}/shop/order/success?order={order['id']}"],
+        ["returnUrl", f"{settings.site_url}/shop/order/success?order={order['id']}"],
         ["serviceUrl", f"{settings.backend_origin}/api/payments/webhook"],
         ["orderReference", order_ref],
         ["orderDate", str(order_date)],

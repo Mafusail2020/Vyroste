@@ -1,13 +1,99 @@
+"""Outgoing email via SendPulse.
+
+Two transports, picked by config:
+  * HTTPS API (SENDPULSE_API_ID + SENDPULSE_API_SECRET) — production. Hosts like
+    Render free block outbound SMTP ports, but HTTPS (443) always works.
+  * SMTP (SENDPULSE_SMTP_USER + SENDPULSE_SMTP_PASS) — fallback / local dev.
+Neither configured → every send is a silent no-op. A configured transport that
+fails raises, so callers can log/skip as before.
+"""
+import base64
+import html as html_lib
+import re
 import smtplib
+import threading
+import time
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+
+import httpx
+
 from core.config import settings
 
+_SP_API = "https://api.sendpulse.com"
+_token_lock = threading.Lock()
+_token: dict = {"value": "", "expires": 0.0}
 
-def _send(to_email: str, subject: str, html: str) -> None:
-    """Shared SMTP send. No-ops silently if SMTP isn't configured."""
-    if not settings.sendpulse_smtp_user or not settings.sendpulse_smtp_pass:
+
+def _api_enabled() -> bool:
+    return bool(settings.sendpulse_api_id and settings.sendpulse_api_secret)
+
+
+def _smtp_enabled() -> bool:
+    return bool(settings.sendpulse_smtp_user and settings.sendpulse_smtp_pass)
+
+
+def email_configured() -> bool:
+    return _api_enabled() or _smtp_enabled()
+
+
+def _api_token(force: bool = False) -> str:
+    """OAuth client-credentials token, cached until shortly before it expires (1 h)."""
+    with _token_lock:
+        if not force and _token["value"] and time.time() < _token["expires"]:
+            return _token["value"]
+        r = httpx.post(
+            f"{_SP_API}/oauth/access_token",
+            json={
+                "grant_type":    "client_credentials",
+                "client_id":     settings.sendpulse_api_id,
+                "client_secret": settings.sendpulse_api_secret,
+            },
+            timeout=15,
+        )
+        if r.status_code >= 400:
+            raise RuntimeError(f"SendPulse auth failed ({r.status_code}): {r.text[:300]}")
+        data = r.json()
+        _token["value"] = data["access_token"]
+        _token["expires"] = time.time() + int(data.get("expires_in", 3600)) - 60
+        return _token["value"]
+
+
+def _html_to_text(html: str) -> str:
+    """Rough plain-text alternative (the API requires one alongside html)."""
+    text = re.sub(r"(?is)<(style|script|head)[^>]*>.*?</\1>", " ", html)
+    text = re.sub(r"(?i)<br\s*/?>|</(p|div|h[1-6]|li|tr)>", "\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html_lib.unescape(text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r"\s*\n\s*", "\n", text).strip()
+
+
+def _send_api(to_email: str, subject: str, html: str) -> None:
+    payload = {
+        "email": {
+            "subject": subject,
+            "html":    base64.b64encode(html.encode("utf-8")).decode("ascii"),
+            "text":    _html_to_text(html),
+            "from":    {"name": "Виросте", "email": settings.from_email},
+            "to":      [{"email": to_email}],
+        }
+    }
+    for attempt in range(2):
+        r = httpx.post(
+            f"{_SP_API}/smtp/emails",
+            json=payload,
+            headers={"Authorization": f"Bearer {_api_token(force=attempt > 0)}"},
+            timeout=20,
+        )
+        if r.status_code == 401 and attempt == 0:
+            continue  # token revoked/expired early — refresh once and retry
+        if r.status_code >= 400:
+            raise RuntimeError(f"SendPulse send failed ({r.status_code}): {r.text[:300]}")
         return
+
+
+def _send_smtp(to_email: str, subject: str, html: str) -> None:
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"]    = f"Виросте <{settings.from_email}>"
@@ -20,8 +106,16 @@ def _send(to_email: str, subject: str, html: str) -> None:
         smtp.sendmail(settings.from_email, to_email, msg.as_string())
 
 
+def _send(to_email: str, subject: str, html: str) -> None:
+    """Shared send: HTTPS API if configured, else SMTP, else silent no-op."""
+    if _api_enabled():
+        _send_api(to_email, subject, html)
+    elif _smtp_enabled():
+        _send_smtp(to_email, subject, html)
+
+
 def send_html(to_email: str, subject: str, html: str) -> None:
-    """Public wrapper around the shared SMTP send (used by the newsletter)."""
+    """Public wrapper around the shared send (used by the newsletter + shop)."""
     _send(to_email, subject, html)
 
 
@@ -46,7 +140,7 @@ def send_welcome_email(to_email: str) -> None:
       <li>📚 База знань — гіди та поради агрономів</li>
     </ul>
     <div style="text-align:center;margin:32px 0;">
-      <a href="{settings.frontend_origin}/onboarding"
+      <a href="{settings.site_url}/onboarding"
          style="display:inline-block;padding:14px 32px;background:#2B6117;color:white;text-decoration:none;border-radius:8px;font-weight:900;font-size:15px;">
         Налаштувати календар →
       </a>
@@ -62,8 +156,8 @@ def send_welcome_email(to_email: str) -> None:
 
 
 def send_gdd_alert(to_email: str, crop_name: str, gdd_pct: float) -> None:
-    """Send harvest-approaching email. No-ops silently if SMTP not configured."""
-    if not settings.sendpulse_smtp_user or not settings.sendpulse_smtp_pass:
+    """Send harvest-approaching email. No-ops silently if email isn't configured."""
+    if not email_configured():
         return
 
     pct_int = round(gdd_pct * 100)
@@ -87,7 +181,7 @@ def send_gdd_alert(to_email: str, crop_name: str, gdd_pct: float) -> None:
       Рекомендуємо заздалегідь підготуватись до збору: перевірте стан рослин, підготуйте тару та інструменти.
     </p>
     <div style="text-align:center;margin:32px 0;">
-      <a href="{settings.frontend_origin}/calendar"
+      <a href="{settings.site_url}/calendar"
          style="display:inline-block;padding:14px 32px;background:#2B6117;color:white;text-decoration:none;border-radius:8px;font-weight:900;font-size:15px;">
         Відкрити календар →
       </a>
@@ -101,14 +195,4 @@ def send_gdd_alert(to_email: str, crop_name: str, gdd_pct: float) -> None:
 </body>
 </html>"""
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"]    = f"Виросте <{settings.from_email}>"
-    msg["To"]      = to_email
-    msg.attach(MIMEText(html, "html", "utf-8"))
-
-    with smtplib.SMTP(settings.sendpulse_smtp_host, settings.sendpulse_smtp_port) as smtp:
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.login(settings.sendpulse_smtp_user, settings.sendpulse_smtp_pass)
-        smtp.sendmail(settings.from_email, to_email, msg.as_string())
+    _send(to_email, subject, html)

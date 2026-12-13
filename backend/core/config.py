@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     backend_origin: str = "http://localhost:8000"
 
+    # Scheduled jobs. Locally the in-app APScheduler runs them. On hosts where
+    # the process can sleep (Render free) set RUN_SCHEDULER=false and let an
+    # outside cron call POST /api/jobs/{name} with header X-Jobs-Secret.
+    run_scheduler: bool = True
+    jobs_secret: str = ""
+
     # WayForPay — optional; checkout returns 503 if not set
     wayforpay_merchant_account: str = ""
     wayforpay_merchant_key: str = ""
@@ -20,7 +26,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-6"
 
-    # SendPulse SMTP — optional; GDD alerts skipped silently if not set
+    # SendPulse — optional; emails skipped silently if neither transport is set.
+    # HTTPS API (preferred; works where SMTP ports are blocked, e.g. Render free):
+    sendpulse_api_id: str = ""
+    sendpulse_api_secret: str = ""
+    # SMTP fallback (local dev):
     sendpulse_smtp_host: str = "smtp.sendpulse.com"
     sendpulse_smtp_port: int = 587
     sendpulse_smtp_user: str = ""
@@ -34,6 +44,18 @@ class Settings(BaseSettings):
             if v.endswith(suffix):
                 v = v[: -len(suffix)]
         return v.rstrip("/")
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        """FRONTEND_ORIGIN split into a list (CORS allow-list)."""
+        return [o.strip().rstrip("/") for o in self.frontend_origin.split(",") if o.strip()]
+
+    @property
+    def site_url(self) -> str:
+        """Canonical public site URL for links in emails/payments — the first
+        FRONTEND_ORIGIN entry (the rest are only extra CORS origins)."""
+        origins = self.frontend_origins
+        return origins[0] if origins else "http://localhost:5173"
 
 
 settings = Settings()

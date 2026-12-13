@@ -178,7 +178,7 @@ def send_new_order_emails(order_id: str) -> None:
               "Коли відправимо — надішлемо номер ТТН для відстеження.</p>" + summary),
     )
     admin_html = _wrap(f"Нове замовлення №{n}", summary + (
-        f"<p style='text-align:center;margin-top:24px;'><a href='{settings.frontend_origin}/admin' "
+        f"<p style='text-align:center;margin-top:24px;'><a href='{settings.site_url}/admin' "
         "style='display:inline-block;padding:12px 28px;background:#2B6117;color:white;text-decoration:none;"
         "border-radius:8px;font-weight:900;'>Відкрити замовлення →</a></p>"))
     for email in admin_emails():
@@ -211,7 +211,7 @@ def notify_back_in_stock(product_id: str) -> int:
     if not product:
         return 0
     alerts = sb.table("shop_stock_alerts").select("id,email").eq("product_id", product_id).execute().data or []
-    link = f"{settings.frontend_origin}/shop/{product_id}"
+    link = f"{settings.site_url}/shop/{product_id}"
     title = escape(product["title"])
     photo = (product.get("photos") or [None])[0]
     img = f"<img src='{escape(photo)}' alt='' style='width:100%;border-radius:10px;margin-bottom:16px;'>" if photo else ""

@@ -16,6 +16,7 @@ from app.diagnose import router as diagnose_router
 from app.agronom_chat import router as agronom_chat_router
 from app.shop import router as shop_router
 from app.shop_admin import router as shop_admin_router
+from app.jobs import router as jobs_router
 
 router = APIRouter()
 router.include_router(users_router)
@@ -34,6 +35,7 @@ router.include_router(diagnose_router)
 router.include_router(agronom_chat_router)
 router.include_router(shop_admin_router)
 router.include_router(shop_router)
+router.include_router(jobs_router)
 
 
 @router.get("/health")

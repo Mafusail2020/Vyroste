@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Manual HQ20 upload archive (see docs/deploy.md)
+site.zip

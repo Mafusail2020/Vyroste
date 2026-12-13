@@ -71,7 +71,7 @@ def _unsub_token(uid: str) -> str:
 
 
 def _unsub_link(uid: str) -> str:
-    return f"{settings.frontend_origin}/unsubscribe?u={uid}&t={_unsub_token(uid)}"
+    return f"{settings.site_url}/unsubscribe?u={uid}&t={_unsub_token(uid)}"
 
 
 def render_html(subject: str, blocks: list[dict], unsub_link: str | None = None) -> str:
@@ -116,7 +116,7 @@ def render_html(subject: str, blocks: list[dict], unsub_link: str | None = None)
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
     <p style="color:#9ca3af;font-size:12px;text-align:center;margin:0;line-height:1.6;">
       Виросте — ваш персональний садовий помічник<br>
-      <a href="{settings.frontend_origin}" style="color:#9ca3af;">{settings.frontend_origin}</a>{unsub}
+      <a href="{settings.site_url}" style="color:#9ca3af;">{settings.site_url}</a>{unsub}
     </p>
   </div>
 </body></html>"""
