@@ -20,7 +20,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-6"
 
-    # SendPulse SMTP — optional; GDD alerts skipped silently if not set
+    # SendPulse — optional; emails skipped silently if neither transport is set.
+    # HTTPS API (preferred; works where SMTP ports are blocked, e.g. Render free):
+    sendpulse_api_id: str = ""
+    sendpulse_api_secret: str = ""
+    # SMTP fallback (local dev):
     sendpulse_smtp_host: str = "smtp.sendpulse.com"
     sendpulse_smtp_port: int = 587
     sendpulse_smtp_user: str = ""
