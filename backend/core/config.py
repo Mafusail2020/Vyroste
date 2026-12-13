@@ -35,5 +35,17 @@ class Settings(BaseSettings):
                 v = v[: -len(suffix)]
         return v.rstrip("/")
 
+    @property
+    def frontend_origins(self) -> list[str]:
+        """FRONTEND_ORIGIN split into a list (CORS allow-list)."""
+        return [o.strip().rstrip("/") for o in self.frontend_origin.split(",") if o.strip()]
+
+    @property
+    def site_url(self) -> str:
+        """Canonical public site URL for links in emails/payments — the first
+        FRONTEND_ORIGIN entry (the rest are only extra CORS origins)."""
+        origins = self.frontend_origins
+        return origins[0] if origins else "http://localhost:5173"
+
 
 settings = Settings()

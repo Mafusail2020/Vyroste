@@ -66,7 +66,7 @@ async def create_checkout(body: CheckoutBody = CheckoutBody(), current_user: dic
         "merchantDomainName":           settings.wayforpay_merchant_domain,
         "merchantTransactionSecureType": "AUTO",
         "language":                     "UA",
-        "returnUrl":                    f"{settings.frontend_origin}/payment/success",
+        "returnUrl":                    f"{settings.site_url}/payment/success",
         "serviceUrl":                   f"{settings.backend_origin}/api/payments/webhook",
         "orderReference":               order_ref,
         "orderDate":                    str(order_date),

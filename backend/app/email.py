@@ -46,7 +46,7 @@ def send_welcome_email(to_email: str) -> None:
       <li>📚 База знань — гіди та поради агрономів</li>
     </ul>
     <div style="text-align:center;margin:32px 0;">
-      <a href="{settings.frontend_origin}/onboarding"
+      <a href="{settings.site_url}/onboarding"
          style="display:inline-block;padding:14px 32px;background:#2B6117;color:white;text-decoration:none;border-radius:8px;font-weight:900;font-size:15px;">
         Налаштувати календар →
       </a>
@@ -87,7 +87,7 @@ def send_gdd_alert(to_email: str, crop_name: str, gdd_pct: float) -> None:
       Рекомендуємо заздалегідь підготуватись до збору: перевірте стан рослин, підготуйте тару та інструменти.
     </p>
     <div style="text-align:center;margin:32px 0;">
-      <a href="{settings.frontend_origin}/calendar"
+      <a href="{settings.site_url}/calendar"
          style="display:inline-block;padding:14px 32px;background:#2B6117;color:white;text-decoration:none;border-radius:8px;font-weight:900;font-size:15px;">
         Відкрити календар →
       </a>
