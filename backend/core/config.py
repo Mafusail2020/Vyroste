@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # WayForPay — optional; checkout returns 503 if not set
     wayforpay_merchant_account: str = ""
     wayforpay_merchant_key: str = ""
-    wayforpay_merchant_domain: str = "vyroste.ua"
+    wayforpay_merchant_domain: str = "vyroste.com.ua"
 
     # Anthropic (AI Агроном) — optional; /diagnose returns 503 if key unset
     anthropic_api_key: str = ""
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     sendpulse_smtp_port: int = 587
     sendpulse_smtp_user: str = ""
     sendpulse_smtp_pass: str = ""
-    from_email: str = "hello@vyroste.ua"
+    from_email: str = "hello@vyroste.com.ua"
 
     @field_validator("supabase_url")
     @classmethod

@@ -2,7 +2,7 @@
  * into <head>, so no helmet dependency is needed. Combined with the prerender
  * step (scripts/prerender.mjs) these tags end up in the static HTML crawlers see. */
 
-const SITE = import.meta.env.VITE_SITE_URL ?? 'https://vyroste.ua'
+const SITE = import.meta.env.VITE_SITE_URL ?? 'https://vyroste.com.ua'
 const DEFAULT_DESC =
   'Виросте — персональний садовий помічник: регіональний календар посіву, мапа перевірених розсадників та база знань для українських садівників.'
 const DEFAULT_IMG = `${SITE}/og-default.png`   // drop a 1200×630 image at frontend/public/og-default.png

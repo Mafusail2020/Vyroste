@@ -133,7 +133,7 @@ export default function PricingPage() {
 
       <div className="text-center mt-12 text-sm text-gray-400">
         Є питання? Напишіть нам на{' '}
-        <a href="mailto:hello@vyroste.ua" className="text-forest hover:underline">hello@vyroste.ua</a>
+        <a href="mailto:hello@vyroste.com.ua" className="text-forest hover:underline">hello@vyroste.com.ua</a>
       </div>
     </div>
   )
