@@ -9,7 +9,6 @@ import Seo from '../components/Seo'
 import QtyStepper from '../components/shop/QtyStepper'
 import { CART_PATH } from '../components/shop/ShopCartButton'
 import ShopHeader from '../components/shop/ShopHeader'
-import Breadcrumbs from '../components/shop/Breadcrumbs'
 import { SHOP_WRAP } from '../components/shop/shopLayout'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
@@ -136,7 +135,6 @@ export default function CartPage() {
       <div className="bg-white min-h-[calc(100vh-97px)] text-center text-shop-text">
         <Seo title="Кошик" path={CART_PATH} />
         <ShopHeader />
-        <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Кошик' }]} />
         <div className="px-6 py-24">
         <ShoppingCart className="mx-auto w-16 h-16 text-shop-line" aria-hidden="true" />
         <h1 className="mt-4 text-2xl font-bold">Кошик порожній</h1>
@@ -158,7 +156,6 @@ export default function CartPage() {
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
       <Seo title="Кошик" path={CART_PATH} />
       <ShopHeader />
-      <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Кошик' }]} />
       <div className={`${SHOP_WRAP} pt-8 pb-16`}>
       <h1 className="text-2xl md:text-3xl font-bold">Оформлення замовлення</h1>
 

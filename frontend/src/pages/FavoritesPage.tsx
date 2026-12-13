@@ -6,7 +6,6 @@ import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import { FAVORITES_PATH } from '../components/shop/ShopFavoritesButton'
 import ShopHeader from '../components/shop/ShopHeader'
-import Breadcrumbs from '../components/shop/Breadcrumbs'
 import BackToTop from '../components/shop/BackToTop'
 import { SHOP_WRAP } from '../components/shop/shopLayout'
 import { useFavorites } from '../contexts/FavoritesContext'
@@ -52,7 +51,6 @@ export default function FavoritesPage() {
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
       <Seo title="Обране" path={FAVORITES_PATH} />
       <ShopHeader />
-      <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }, { label: 'Обране' }]} />
       <div className={`${SHOP_WRAP} pt-8 pb-16`}>
         <h1 className="mb-8 text-2xl md:text-3xl font-bold">Обране {fav.count > 0 && <span className="text-shop-muted font-normal">({fav.count})</span>}</h1>
 

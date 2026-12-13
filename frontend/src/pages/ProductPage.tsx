@@ -11,7 +11,6 @@ import TasteProfile from '../components/shop/TasteProfile'
 import QtyStepper from '../components/shop/QtyStepper'
 import { CART_PATH } from '../components/shop/ShopCartButton'
 import ShopHeader from '../components/shop/ShopHeader'
-import Breadcrumbs from '../components/shop/Breadcrumbs'
 import { SHOP_WRAP } from '../components/shop/shopLayout'
 import FavoriteButton from '../components/shop/FavoriteButton'
 import { useAuth } from '../contexts/AuthContext'
@@ -51,7 +50,6 @@ function ProductView({ id }: { id: string }) {
     return (
       <div className="bg-white min-h-[calc(100vh-97px)]">
         <ShopHeader />
-        <Breadcrumbs items={[{ label: 'Магазин', to: '/shop' }]} />
         <div className={`${SHOP_WRAP} py-8 animate-pulse`}>
           <div className="h-8 bg-gray-100 rounded w-2/3" />
           <div className="mt-6 grid md:grid-cols-2 gap-10">
@@ -95,17 +93,10 @@ function ProductView({ id }: { id: string }) {
     toast.success(`«${displayTitle(p)}» додано в кошик`)
   }
 
-  const crumbs = [
-    { label: 'Магазин', to: '/shop' },
-    ...(p.category ? [{ label: p.category.name, to: `/shop?cat=${encodeURIComponent(p.category.slug)}` }] : []),
-    { label: displayTitle(p) },
-  ]
-
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
       <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
       <ShopHeader active={p.category?.slug} />
-      <Breadcrumbs items={crumbs} />
       <div className={`${SHOP_WRAP} py-6`}>
         <h1 className="mt-2 text-2xl md:text-[28px] font-bold leading-tight">{displayTitle(p)}</h1>
 

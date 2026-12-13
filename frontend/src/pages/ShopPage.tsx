@@ -1,5 +1,5 @@
 /* «Магазин» catalog, laid out like francis-miot.com: shop header (search + category
- * menu), breadcrumb, page title, then two columns — categories + filters on the
+ * menu), page title, then two columns — categories + filters on the
  * left, text · sort/count · 3-column grid on the right.
  * All filters live in the URL (?q=&cat=&min=&max=&tags=&units=&stock=1&sort=)
  * so the Back button and shared links keep them. */
@@ -11,7 +11,6 @@ import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
 import ShowcaseRows from '../components/shop/ShowcaseRows'
 import ShopHeader from '../components/shop/ShopHeader'
-import Breadcrumbs, { type Crumb } from '../components/shop/Breadcrumbs'
 import BackToTop from '../components/shop/BackToTop'
 import { SHOP_WRAP, SITE_HEADER_PX } from '../components/shop/shopLayout'
 import {
@@ -180,9 +179,6 @@ export default function ShopPage() {
   // Page heading: the search, the category, or the start-view title.
   const searching = !!query.q
   const startView = chips.length === 0
-  const crumbs: Crumb[] = [{ label: 'Магазин', to: '/shop' }]
-  if (activeCat) crumbs.push({ label: activeCat.name, to: `/shop?cat=${encodeURIComponent(activeCat.slug)}` })
-  if (searching) crumbs.push({ label: `Пошук: «${query.q}»` })
   const description = searching ? '' : activeCat ? activeCat.description ?? '' : intro?.description ?? ''
 
   return (
@@ -197,7 +193,6 @@ export default function ShopPage() {
         search={{ value: search, onChange: setSearch, onSearch: text => update({ q: text || undefined }) }}
         active={searching ? undefined : query.category ?? ''}
       />
-      <Breadcrumbs items={crumbs} />
 
       <div className={`${SHOP_WRAP} pt-8`}>
         <h1 className="text-2xl md:text-3xl font-bold">

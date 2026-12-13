@@ -297,9 +297,10 @@ For every new feature or slice:
   - API: public `GET /api/shop/intro`; admin `GET /api/shop/admin/categories` (+ intro),
     `PATCH .../categories/{id}`, `PUT .../intro`.
   - Shared shop chrome (`components/shop/`): `ShopHeader` (search always visible + Обране + Кошик,
-    then shop categories as a menu) and `Breadcrumbs` on catalog, product, cart and favourites;
-    `BackToTop`; `shopLayout.ts` = `SHOP_WRAP` (centred `max-w-7xl`, aligned with the site header).
-    No banner (tried and removed): the page title is a plain bold heading under the breadcrumb.
+    then shop categories as a menu) on catalog, product, cart and favourites; `BackToTop`;
+    `shopLayout.ts` = `SHOP_WRAP` (centred `max-w-7xl`, aligned with the site header).
+    No banner and no breadcrumb (both tried and removed): the page title is a plain bold heading
+    under the shop header.
   - Catalog: title → «Вітрина» (start view only) → left sticky column («Категорії» divided links +
     «Фільтри», counts in brackets) | right column (category text, sort left + count right,
     3 large cards per row with gaps, «Показати ще»). No grid-size toggle.
