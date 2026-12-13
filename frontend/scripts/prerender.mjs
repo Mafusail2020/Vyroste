@@ -7,7 +7,7 @@
  *   tsc -b && vite build && node scripts/prerender.mjs
  *
  * Env:
- *   VITE_SITE_URL  public site origin for sitemap/canonical (default https://vyroste.ua)
+ *   VITE_SITE_URL  public site origin for sitemap/canonical (default https://vyroste.com.ua)
  *   VITE_API_URL   API origin used to enumerate blog/KB slugs (default http://localhost:8000)
  *
  * Requires devDependency `puppeteer`. If puppeteer or the API is unavailable the
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DIST = join(__dirname, '..', 'dist')
-const SITE = process.env.VITE_SITE_URL ?? 'https://vyroste.ua'
+const SITE = process.env.VITE_SITE_URL ?? 'https://vyroste.com.ua'
 const API = process.env.VITE_API_URL ?? 'http://localhost:8000'
 const PORT = 4178
 
