@@ -17,6 +17,8 @@ from app.payments import _CURRENCY, _WAYFORPAY_URL, _sign
 from app.shop_common import (
     DELIVERY_METHODS,
     PRODUCT_FIELDS,
+    TASTE_FILTER_MIN,
+    TASTES,
     attach_items,
     display_title,
     norm_product,
@@ -108,6 +110,19 @@ async def list_categories():
     return cats
 
 
+INTRO_DEFAULT = {"title": "Магазин", "description": ""}
+
+
+@router.get("/intro")
+async def intro():
+    """Title + text for the «Усі товари» start view (defaults before migration 024)."""
+    try:
+        res = get_supabase().table("shop_settings").select("title,description").eq("id", 1).maybe_single().execute()
+    except Exception:
+        return INTRO_DEFAULT
+    return {**INTRO_DEFAULT, **(res.data if res and res.data else {})}
+
+
 @router.get("/facets")
 async def facets():
     """Data for the filter sidebar: tag counts + overall price range."""
@@ -126,10 +141,12 @@ class _Filters:
     variant). `skip` lets a facet count ignore its own filter (disjunctive faceting)."""
 
     def __init__(self, q: str, cat_id: str | None, price_min, price_max,
-                 tags: list[str], in_stock: bool, units: list[str]):
+                 tags: list[str], in_stock: bool, units: list[str],
+                 props: list[str] = (), tastes: list[str] = ()):
         self.words = [w for w in (q or "").lower().split() if w]
         self.cat_id, self.price_min, self.price_max = cat_id, price_min, price_max
         self.tags, self.in_stock, self.units = tags, in_stock, units
+        self.props, self.tastes = list(props), [t for t in tastes if t in TASTES]
 
     def passes(self, p: dict, skip: str | None = None) -> bool:
         if self.words and not _matches_words(p, self.words):
@@ -146,15 +163,25 @@ class _Filters:
             return False
         if self.units and skip != "units" and p["unit"] not in self.units:
             return False
+        if self.props and skip != "props" and not set(self.props) & set(p["properties"]):
+            return False
+        if self.tastes and skip != "tastes" and not any(t in _tastes_of(p) for t in self.tastes):
+            return False
         return True
 
 
+def _tastes_of(p: dict) -> list[str]:
+    """Tastes strong enough to count for the «Смак» filter."""
+    return [t for t in TASTES if (p["taste"].get(t) or 0) >= TASTE_FILTER_MIN]
+
+
 def _haystack(p: dict) -> str:
-    return " ".join([p["title"], p.get("description") or "", p.get("variant_label") or "", " ".join(p["tags"])]).lower()
+    return " ".join([p["title"], p.get("description") or "", p.get("variant_label") or "",
+                     " ".join(p["tags"]), " ".join(p["properties"])]).lower()
 
 
 def _matches_words(p: dict, words: list[str]) -> bool:
-    """Every typed word must appear in the title, description, variant label or tags."""
+    """Every typed word must appear in the title, description, variant label, tags or properties."""
     hay = _haystack(p)
     return all(w in hay for w in words)
 
@@ -171,6 +198,8 @@ async def list_products(
     price_max: float | None = None,
     tags: str = "",                     # comma-separated; product must have ALL
     units: str = "",                    # comma-separated «Фасування»; product must have ANY
+    props: str = "",                    # comma-separated «Вид» properties; product must have ANY
+    taste: str = "",                    # comma-separated taste keys; product must have ANY (level ≥ 3)
     in_stock: bool = False,
     sort: str = "new",
     page: int = Query(1, ge=1),
@@ -179,7 +208,8 @@ async def list_products(
 ):
     """Catalog tiles (variant groups collapse into one tile; filters match single
     variants) plus live `facets`: for every category / tag / unit, how many tiles
-    the shopper would get by picking it, given all their *other* filters."""
+    the shopper would get by picking it, given all their *other* filters.
+    `properties` / `tastes` options come from the selected category's products only."""
     sb = get_supabase()
 
     if ids:
@@ -193,7 +223,8 @@ async def list_products(
         cat = sb.table("shop_categories").select("id").eq("slug", category).maybe_single().execute()
         cat_id = cat.data["id"] if cat and cat.data else "__none__"
 
-    f = _Filters(_clean_q(q), cat_id, price_min, price_max, _csv(tags), in_stock, _csv(units))
+    f = _Filters(_clean_q(q), cat_id, price_min, price_max, _csv(tags), in_stock, _csv(units),
+                 _csv(props), _csv(taste))
     rows = [norm_product(p) for p in _published_products(sb)]
 
     matched = [p for p in rows if f.passes(p)]
@@ -205,11 +236,19 @@ async def list_products(
     by_unit = [p for p in rows if f.passes(p, skip="units")]
     all_tags = sorted({t for p in rows for t in p["tags"]})
     all_units = sorted({p["unit"] for p in rows})
+    # Category-specific facets: options = what this category's products have.
+    in_cat = [p for p in rows if p.get("category_id") == cat_id] if cat_id else []
+    by_prop = [p for p in rows if f.passes(p, skip="props")]
+    by_taste = [p for p in rows if f.passes(p, skip="tastes")]
+    cat_props = sorted({x for p in in_cat for x in p["properties"]}, key=str.lower)
+    cat_tastes = [t for t in TASTES if any(t in _tastes_of(p) for p in in_cat)]
     facets = {
         "categories": _tile_counts(by_cat, lambda p: [p["category_id"]] if p.get("category_id") else []),
         # AND semantics: picking tag t means «current tags + t».
         "tags": {t: len({tile_key(p) for p in by_tag if set(f.tags) | {t} <= set(p["tags"])}) for t in all_tags},
         "units": {u: len({tile_key(p) for p in by_unit if p["unit"] == u}) for u in all_units},
+        "properties": {x: len({tile_key(p) for p in by_prop if x in p["properties"]}) for x in cat_props},
+        "tastes": {t: len({tile_key(p) for p in by_taste if t in _tastes_of(p)}) for t in cat_tastes},
     }
 
     start = (page - 1) * per_page

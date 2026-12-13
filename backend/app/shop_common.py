@@ -33,6 +33,8 @@ PRODUCT_FIELDS = "*"
 
 # Taste profile keys (migration 021); values 1..5, each optional.
 TASTES = ("sweet", "salty", "sour", "spicy", "bitter")
+# A product counts as having a taste (for the «Смак» filter) from this level (1..5).
+TASTE_FILTER_MIN = 3
 
 
 # ── Row normalisation ────────────────────────────────────────────────────────
@@ -42,6 +44,7 @@ def norm_product(p: dict) -> dict:
     p["price"] = float(p.get("price") or 0)
     p["photos"] = p.get("photos") or []
     p["tags"] = p.get("tags") or []
+    p["properties"] = p.get("properties") or []
     p["taste"] = {k: v for k, v in (p.get("taste") or {}).items() if k in TASTES}
     p["variant_group"] = p.get("variant_group")
     p["variant_label"] = p.get("variant_label") or ""

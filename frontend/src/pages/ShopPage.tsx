@@ -1,31 +1,27 @@
-/* «Магазин» — Rozetka-style catalog: filter sidebar on the left, product grid on
- * the right. All filters live in the URL (?q=&cat=&min=&max=&tags=&stock=1&sort=)
+/* «Магазин» catalog, laid out like francis-miot.com: shop header (search + category
+ * menu), page title, then two columns — categories + filters on the
+ * left, sort/count · 3-column grid on the right.
+ * All filters live in the URL (?q=&cat=&min=&max=&tags=&units=&stock=1&sort=)
  * so the Back button and shared links keep them. */
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Grid2x2, Grid3x3, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Seo from '../components/Seo'
 import ProductCard from '../components/shop/ProductCard'
-import ShopCartButton from '../components/shop/ShopCartButton'
-import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
 import ShowcaseRows from '../components/shop/ShowcaseRows'
-import SearchBox from '../components/shop/SearchBox'
+import ShopHeader from '../components/shop/ShopHeader'
+import BackToTop from '../components/shop/BackToTop'
+import { SHOP_WRAP, SITE_HEADER_PX } from '../components/shop/shopLayout'
 import {
-  getCategories, getFacets, getProducts, SHOP_SORTS,
+  getCategories, getFacets, getIntro, getProducts, SHOP_SORTS,
   type LiveFacets, type ProductQuery, type ShopFacets, type ShopSort,
 } from '../lib/shop'
-import { SHOP_UNITS, formatUAH, type ShopCategory, type ShopProduct } from '../lib/shopTypes'
+import { SHOP_UNITS, formatUAH, type ShopCategory, type ShopIntro, type ShopProduct } from '../lib/shopTypes'
 
 const PER_PAGE = 24
-const GRID_KEY = 'vyroste.shop.grid'
-type GridSize = 'large' | 'small'
-
-/** Rozetka-style tile density: large tiles vs. more, smaller tiles per row. */
-const GRID_COLS: Record<GridSize, string> = {
-  large: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[87.5rem]:grid-cols-5 min-[112.5rem]:grid-cols-6',
-  small: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 min-[87.5rem]:grid-cols-6 min-[112.5rem]:grid-cols-7',
-}
+/** Three large cards per row, as on francis-miot.com (two on phones). */
+const GRID = 'grid grid-cols-2 md:grid-cols-3 gap-x-4 md:gap-x-6 gap-y-10'
 
 /* ── URL ⇄ query ─────────────────────────────────────────────────────────── */
 
@@ -44,9 +40,16 @@ function readQuery(sp: URLSearchParams): ProductQuery {
     price_max: num(sp.get('max')),
     tags: (sp.get('tags') ?? '').split(',').filter(Boolean),
     units: (sp.get('units') ?? '').split(',').filter(Boolean),
+    props: (sp.get('props') ?? '').split(',').filter(Boolean),
+    tastes: (sp.get('taste') ?? '').split(',').filter(Boolean),
     in_stock: sp.get('stock') === '1',
     sort: sort && sort in SHOP_SORTS ? (sort as ShopSort) : 'new',
   }
+}
+
+/** «Смак» filter options (taste level ≥ 3 of 5), in the order of TASTES. */
+const TASTE_FILTER: Record<string, string> = {
+  sweet: 'Солодке', salty: 'Солоне', sour: 'Кисле', spicy: 'Гостре', bitter: 'Гірке',
 }
 
 function plural(n: number): string {
@@ -68,12 +71,7 @@ export default function ShopPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [grid, setGrid] = useState<GridSize>(() => (localStorage.getItem(GRID_KEY) === 'small' ? 'small' : 'large'))
-
-  function changeGrid(g: GridSize) {
-    setGrid(g)
-    try { localStorage.setItem(GRID_KEY, g) } catch { /* storage blocked */ }
-  }
+  const [intro, setIntro] = useState<ShopIntro | null>(null)
 
   // Results are tagged with the request they answer; `loading` is derived.
   const requestKey = `${queryKey}#${reloadKey}`
@@ -98,6 +96,7 @@ export default function ShopPage() {
   useEffect(() => {
     getCategories().then(setCategories).catch(() => {})
     getFacets().then(setFacets).catch(() => {})
+    getIntro().then(setIntro).catch(() => {})
   }, [])
 
   // Refetch page 1 whenever filters in the URL change.
@@ -147,6 +146,14 @@ export default function ShopPage() {
     update({ units: next.join(',') })
   }
 
+  /** Toggle one value in a comma-separated URL param. */
+  function toggleIn(param: 'props' | 'taste', list: string[] | undefined, value: string) {
+    const cur = list ?? []
+    update({ [param]: (cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value]).join(',') })
+  }
+  const toggleProp = (v: string) => toggleIn('props', query.props, v)
+  const toggleTaste = (v: string) => toggleIn('taste', query.tastes, v)
+
   function toggleTag(tag: string) {
     const tags = query.tags ?? []
     const next = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
@@ -166,16 +173,18 @@ export default function ShopPage() {
   }
   for (const t of query.tags ?? []) chips.push({ label: t, clear: () => toggleTag(t) })
   for (const u of query.units ?? []) chips.push({ label: u, clear: () => toggleUnit(u) })
+  for (const x of query.props ?? []) chips.push({ label: x, clear: () => toggleProp(x) })
+  for (const t of query.tastes ?? []) chips.push({ label: TASTE_FILTER[t] ?? t, clear: () => toggleTaste(t) })
   if (query.in_stock) chips.push({ label: 'Є в наявності', clear: () => update({ stock: undefined }) })
 
   const resetAll = () => { setSp(new URLSearchParams(query.sort !== 'new' ? { sort: query.sort! } : {})); setDrawerOpen(false) }
 
   const filters = (
     <FiltersPanel
-      categories={categories}
       facets={facets}
       query={query}
-      onCategory={slug => update({ cat: slug })}
+      onToggleProp={toggleProp}
+      onToggleTaste={toggleTaste}
       onPrice={(min, max) => update({ min, max }, false)}   // auto-applies while typing: keep drawer open
       onToggleTag={toggleTag}
       onInStock={v => update({ stock: v ? '1' : undefined })}
@@ -184,8 +193,9 @@ export default function ShopPage() {
     />
   )
 
-  const compact = grid === 'small'
-  const gridClass = `grid ${GRID_COLS[grid]}`
+  // Page heading: the search, the category, or the start-view title.
+  const searching = !!query.q
+  const startView = chips.length === 0
 
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
@@ -195,113 +205,106 @@ export default function ShopPage() {
         path="/shop"
       />
 
-      <div className="px-4 md:px-8">
-        {/* «Вітрина»: curated rows — only on the start view, hidden while searching/filtering */}
-        {chips.length === 0 && <ShowcaseRows emojiByCat={emojiByCat} />}
+      <ShopHeader
+        search={{ value: search, onChange: setSearch, onSearch: text => update({ q: text || undefined }) }}
+        active={searching ? undefined : query.category ?? ''}
+      />
 
-        {/* Search (button inline on the right) + cart */}
-        <div className="pt-6 flex gap-3">
-          {/* Search with live suggestions; the button is the field's right end. */}
-          <SearchBox value={search} onChange={setSearch} onSearch={text => update({ q: text || undefined })} />
-          <ShopFavoritesButton />
-          <ShopCartButton />
-        </div>
-
-        {/* Top bar: count · sort · grid density — spans the full width */}
-        <div className="mt-5 pb-4 border-b-2 border-shop-divider flex flex-wrap items-center gap-3">
-          <button onClick={() => setDrawerOpen(true)}
-            className="lg:hidden flex items-center gap-2 h-12 px-4 rounded-lg border border-shop-line text-base">
-            <SlidersHorizontal className="w-5 h-5 text-shop-green" /> Фільтри
-            {chips.length > 0 && <span className="rounded-full bg-shop-green text-white text-xs px-2 py-0.5">{chips.length}</span>}
-          </button>
-          <p className="text-base">
-            {loading ? 'Шукаємо…' : `Знайдено ${total} ${plural(total)}`}
-          </p>
-          <div className="ml-auto flex items-center gap-3">
-            <label className="relative">
-              <span className="sr-only">Сортування</span>
-              <select
-                value={query.sort} onChange={e => update({ sort: e.target.value === 'new' ? undefined : e.target.value })}
-                className="appearance-none h-12 min-w-52 rounded-lg border border-shop-line bg-white pl-4 pr-10 text-base outline-none focus:border-shop-green cursor-pointer"
-              >
-                {Object.entries(SHOP_SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-shop-muted pointer-events-none" />
-            </label>
-            <div className="hidden sm:flex rounded-lg border border-shop-line overflow-hidden" role="group" aria-label="Розмір плиток">
-              {([['large', Grid2x2, 'Великі плитки'], ['small', Grid3x3, 'Маленькі плитки']] as const).map(([g, Icon, label]) => (
-                <button key={g} onClick={() => changeGrid(g)} aria-label={label} aria-pressed={grid === g} title={label}
-                  className={`w-12 h-12 flex items-center justify-center transition-colors ${grid === g ? 'bg-gray-100 text-shop-text' : 'text-shop-muted hover:text-shop-text'}`}>
-                  <Icon className="w-5 h-5" />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+      <div className={`${SHOP_WRAP} pt-8`}>
+        <h1 className="text-2xl md:text-3xl font-bold">
+          {searching ? `Результати пошуку «${query.q}»` : activeCat ? activeCat.name : intro?.title ?? 'Магазин'}
+        </h1>
       </div>
 
-      <div className="flex items-start">
-        {/* Desktop sidebar — glued to the left, own scroll, thin divider to the grid */}
-        <aside className="hidden lg:block w-72 shrink-0 sticky top-[97px] max-h-[calc(100vh-97px)] overflow-y-auto border-r-2 border-shop-divider pl-8 pr-5 pb-6">
-          {filters}
-        </aside>
+      <div className={SHOP_WRAP}>
+        {/* «Вітрина»: curated rows — only on the start view, hidden while searching/filtering */}
+        {startView && <div className="pt-4"><ShowcaseRows emojiByCat={emojiByCat} /></div>}
 
-        <section className="flex-1 min-w-0">
-          {loading ? (
-            <div className={gridClass}>
-              {Array.from({ length: 10 }, (_, i) => (
-                <div key={i} className="border-r-2 border-b-2 border-shop-divider p-4 animate-pulse">
-                  <div className={`${compact ? 'h-36' : 'h-52'} bg-gray-100 rounded`} />
-                  <div className="mt-3 h-4 bg-gray-100 rounded w-5/6" />
-                  <div className="mt-2 h-4 bg-gray-100 rounded w-2/3" />
-                  <div className="mt-4 flex justify-between items-end">
-                    <div className="h-7 bg-gray-100 rounded w-1/3" />
-                    <div className="w-12 h-12 bg-gray-100 rounded-lg" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : error && items.length === 0 ? (
-            <EmptyState title="Не вдалося завантажити товари" text="Перевірте інтернет і спробуйте ще раз.">
-              <button onClick={() => setReloadKey(k => k + 1)} className="mt-5 h-12 px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
-                Спробувати ще раз
+        <div className="pt-8 pb-16 flex items-start gap-10">
+          {/* Left column: categories + filters; stays in view while the grid scrolls */}
+          <aside className="hidden lg:block w-64 shrink-0 sticky overflow-y-auto pb-6 pr-1"
+            style={{ top: SITE_HEADER_PX + 16, maxHeight: `calc(100vh - ${SITE_HEADER_PX + 16}px)` }}>
+            {filters}
+          </aside>
+
+          {/* Right column: sort + count · grid */}
+          <section className="flex-1 min-w-0">
+            <div className="mb-8 flex flex-wrap items-center gap-3">
+              <button onClick={() => setDrawerOpen(true)}
+                className="lg:hidden flex items-center gap-2 h-12 px-4 rounded-lg border border-shop-line text-base">
+                <SlidersHorizontal className="w-5 h-5 text-shop-green" /> Фільтри
+                {chips.length > 0 && <span className="rounded-full bg-shop-green text-white text-xs px-2 py-0.5">{chips.length}</span>}
               </button>
-            </EmptyState>
-          ) : items.length === 0 ? (
-            <EmptyState title="Нічого не знайшли" text={chips.length ? 'Спробуйте прибрати кілька фільтрів.' : 'Товари скоро з’являться — зазирніть пізніше.'}>
-              {chips.length > 0 && (
-                <button onClick={resetAll} className="mt-5 h-12 px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
-                  Скинути фільтри
-                </button>
-              )}
-            </EmptyState>
-          ) : (
-            <>
-              <div className={gridClass}>
-                {items.map(p => (
-                  <ProductCard key={p.id} product={p} compact={compact}
-                    emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
+              <label className="relative flex-1 min-w-0 sm:flex-none">
+                <span className="sr-only">Сортування</span>
+                <select
+                  value={query.sort} onChange={e => update({ sort: e.target.value === 'new' ? undefined : e.target.value })}
+                  className="appearance-none w-full sm:w-auto h-12 sm:min-w-56 rounded-lg border-2 border-shop-divider bg-white pl-4 pr-10 text-base outline-none focus:border-shop-green cursor-pointer"
+                >
+                  {Object.entries(SHOP_SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-shop-muted pointer-events-none" />
+              </label>
+              <p className="w-full sm:w-auto sm:ml-auto text-base text-shop-muted">
+                {loading ? 'Шукаємо…' : `Знайдено ${total} ${plural(total)}`}
+              </p>
+            </div>
+
+            {loading ? (
+              <div className={GRID}>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="animate-pulse">
+                    <div className="aspect-square bg-gray-100" />
+                    <div className="mt-4 mx-auto h-4 bg-gray-100 rounded w-5/6" />
+                    <div className="mt-2 mx-auto h-4 bg-gray-100 rounded w-2/3" />
+                    <div className="mt-4 mx-auto h-10 bg-gray-100 rounded w-1/2" />
+                  </div>
                 ))}
               </div>
-              {items.length < total && (
-                <div className="p-6 flex justify-center">
-                  <button onClick={loadMore} disabled={loadingMore}
-                    className="h-12 px-10 rounded-lg border border-shop-line text-base text-shop-green hover:border-shop-green disabled:opacity-60 transition-colors">
-                    {loadingMore ? 'Завантажуємо…' : `Показати ще ${Math.min(PER_PAGE, total - items.length)} ${plural(Math.min(PER_PAGE, total - items.length))}`}
+            ) : error && items.length === 0 ? (
+              <EmptyState title="Не вдалося завантажити товари" text="Перевірте інтернет і спробуйте ще раз.">
+                <button onClick={() => setReloadKey(k => k + 1)} className="mt-5 h-12 px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
+                  Спробувати ще раз
+                </button>
+              </EmptyState>
+            ) : items.length === 0 ? (
+              <EmptyState title="Нічого не знайшли" text={chips.length ? 'Спробуйте прибрати кілька фільтрів.' : 'Товари скоро з’являться — зазирніть пізніше.'}>
+                {chips.length > 0 && (
+                  <button onClick={resetAll} className="mt-5 h-12 px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
+                    Скинути фільтри
                   </button>
+                )}
+              </EmptyState>
+            ) : (
+              <>
+                <div className={GRID}>
+                  {items.map(p => (
+                    <ProductCard key={p.id} product={p}
+                      emoji={p.category_id ? emojiByCat.get(p.category_id) : undefined} />
+                  ))}
                 </div>
-              )}
-            </>
-          )}
-        </section>
+                {items.length < total && (
+                  <div className="pt-12 flex justify-center">
+                    <button onClick={loadMore} disabled={loadingMore}
+                      className="h-12 px-10 rounded-lg border-2 border-shop-divider text-base text-shop-green hover:border-shop-green disabled:opacity-60 transition-colors">
+                      {loadingMore ? 'Завантажуємо…' : `Показати ще ${Math.min(PER_PAGE, total - items.length)} ${plural(Math.min(PER_PAGE, total - items.length))}`}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
       </div>
+
+      <BackToTop />
 
       {/* Mobile filter drawer */}
       {drawerOpen && (
         <div className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Фільтри">
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-[88%] max-w-sm bg-white overflow-y-auto px-5 pb-6 shadow-2xl">
-            <div className="sticky top-0 bg-white flex items-center justify-between py-4 border-b border-shop-line">
+            <div className="sticky top-0 z-10 bg-white flex items-center justify-between py-4 border-b border-shop-line">
               <h2 className="text-lg font-bold">Фільтри</h2>
               <button onClick={() => setDrawerOpen(false)} className="p-2 -mr-2" aria-label="Закрити">
                 <X className="w-6 h-6" />
@@ -323,10 +326,10 @@ export default function ShopPage() {
 /* ── Filters sidebar ─────────────────────────────────────────────────────── */
 
 interface FiltersProps {
-  categories: ShopCategory[]
   facets: ShopFacets | null
   query: ProductQuery
-  onCategory: (slug: string | undefined) => void
+  onToggleProp: (v: string) => void
+  onToggleTaste: (v: string) => void
   onPrice: (min: string | undefined, max: string | undefined) => void
   onToggleTag: (tag: string) => void
   onInStock: (v: boolean) => void
@@ -335,53 +338,43 @@ interface FiltersProps {
   onToggleUnit: (unit: string) => void
 }
 
-function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggleTag, onInStock, live, onToggleUnit }: FiltersProps) {
-  const [treeOpen, setTreeOpen] = useState(true)
-  // Categories that have any goods at all (plus the selected one); live count per filters.
-  const visible = categories.filter(c => (c.product_count ?? 0) > 0 || c.slug === query.category)
-  // Missing from live counts = 0 matches; before the first result use the static totals.
-  const catCount = (c: ShopCategory) => (live ? live.categories[c.id] ?? 0 : c.product_count ?? 0)
+/** Left column. Inside a category it starts with that category's own filters
+ *  («Вид» = its products' properties, «Смак»), then the general ones. Categories
+ *  themselves are picked only in the shop header menu. */
+function FiltersPanel({ facets, query, onToggleProp, onToggleTaste, onPrice, onToggleTag, onInStock, live, onToggleUnit }: FiltersProps) {
   // Tags / units: every option that exists, with its live count (0 = greyed out).
   const tagList = live ? Object.keys(live.tags) : (facets?.tags ?? []).map(t => t.tag)
   const unitOrder = (u: string) => { const i = (SHOP_UNITS as readonly string[]).indexOf(u); return i < 0 ? 99 : i }
   const unitList = live ? Object.keys(live.units).sort((a, b) => unitOrder(a) - unitOrder(b)) : []
+  // Category-specific: the server lists them only when a category is selected.
+  const propList = query.category && live?.properties ? Object.keys(live.properties) : []
+  const tasteList = query.category && live?.tastes ? Object.keys(live.tastes) : []
 
   return (
     <div>
-      {/* Category tree */}
-      <div className="py-4">
-        <div className="flex items-center gap-2">
-          <button onClick={() => onCategory(undefined)}
-            className={`text-lg text-left hover:text-shop-red ${!query.category ? 'font-semibold' : ''}`}>
-            Магазин
-          </button>
-          <button onClick={() => onCategory(undefined)} className="text-base text-shop-muted hover:text-shop-red">Всі</button>
-          <button onClick={() => setTreeOpen(o => !o)} aria-expanded={treeOpen} aria-label="Згорнути категорії"
-            className="ml-auto p-1 text-shop-muted hover:text-shop-text">
-            {treeOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-          </button>
-        </div>
-        {treeOpen && (
-          <ul className="mt-2">
-            {visible.map(c => {
-              const active = query.category === c.slug
-              const n = catCount(c)
-              const empty = n === 0 && !active
-              return (
-                <li key={c.id}>
-                  <button onClick={() => onCategory(c.slug)} aria-current={active ? 'true' : undefined} disabled={empty}
-                    className={`w-full flex items-center gap-2 text-left pl-5 py-1.5 text-base ${
-                      active ? 'text-shop-green font-semibold' : empty ? 'text-shop-muted/50 cursor-default' : 'hover:text-shop-red'
-                    }`}>
-                    <span className="flex-1">{c.name}</span>
-                    <span className={`text-sm ${empty ? '' : 'text-shop-muted'}`}>{n}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+      <h2 className="mb-1 text-xl font-bold">Фільтри</h2>
+
+      {propList.length > 0 && (
+        <FilterSection title="Вид">
+          <div className="space-y-1">
+            {propList.map(x => (
+              <Checkbox key={x} checked={query.props?.includes(x) ?? false} onChange={() => onToggleProp(x)}
+                label={x} count={live?.properties?.[x]} />
+            ))}
+          </div>
+        </FilterSection>
+      )}
+
+      {tasteList.length > 0 && (
+        <FilterSection title="Смак">
+          <div className="space-y-1">
+            {tasteList.map(t => (
+              <Checkbox key={t} checked={query.tastes?.includes(t) ?? false} onChange={() => onToggleTaste(t)}
+                label={TASTE_FILTER[t] ?? t} count={live?.tastes?.[t]} />
+            ))}
+          </div>
+        </FilterSection>
+      )}
 
       <FilterSection title="Ціна">
         <PriceFilter
@@ -420,7 +413,7 @@ function FiltersPanel({ categories, facets, query, onCategory, onPrice, onToggle
 function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true)
   return (
-    <section className="border-t-2 border-shop-divider py-4">
+    <section className="border-b border-shop-line py-4">
       <button onClick={() => setOpen(o => !o)} aria-expanded={open}
         className="w-full flex items-center justify-between text-base font-bold">
         {title}
@@ -485,8 +478,10 @@ function Checkbox({ checked, onChange, label, count }: {
     <label className={`flex items-center gap-3 py-1.5 text-base ${empty ? 'text-shop-muted/50 cursor-default' : 'cursor-pointer hover:text-shop-red'}`}>
       <input type="checkbox" checked={checked} disabled={empty} onChange={e => onChange(e.target.checked)}
         className="w-5 h-5 rounded border-shop-line accent-shop-green shrink-0 disabled:opacity-40" />
-      <span className="flex-1">{label}</span>
-      {count != null && <span className={`text-sm ${empty ? '' : 'text-shop-muted'}`}>{count}</span>}
+      <span className="flex-1">
+        {label}
+        {count != null && <span className={empty ? '' : 'text-shop-muted'}> ({count})</span>}
+      </span>
     </label>
   )
 }

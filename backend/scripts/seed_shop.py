@@ -201,7 +201,8 @@ def seed_variants(sb) -> None:
         sb.table("shop_products").update({"variant_group": group, "variant_label": label}).eq("id", base["id"]).execute()
         for x_label, price, unit, in_stock in extras:
             sb.table("shop_products").insert({
-                k: base.get(k) for k in ("category_id", "title", "description", "photos", "tags", "taste", "is_published")
+                k: base[k] for k in ("category_id", "title", "description", "photos", "tags", "taste", "is_published", "properties")
+                if base.get(k) is not None
             } | {"variant_group": group, "variant_label": x_label, "price": price, "unit": unit, "in_stock": in_stock}).execute()
         made += 1
     print(f"Created {made} demo variant group(s).")
@@ -232,6 +233,66 @@ def seed_showcase(sb) -> None:
             sb.table("shop_showcase_items").insert(items).execute()
             n += 1
     print(f"Filled {n} showcase section(s).")
+
+
+# Start-view page title (migration 024).
+DEMO_INTRO_TITLE = "Магазин домашніх смаколиків"
+
+
+def seed_intro_title(sb) -> None:
+    """Set the «Усі товари» page title while it is still the default (needs migration 024)."""
+    try:
+        res = sb.table("shop_settings").select("title").eq("id", 1).maybe_single().execute()
+    except Exception:
+        print("Skipping start-view title — run migrations/024_shop_category_meta.sql first.")
+        return
+    if not (res and res.data) or res.data.get("title") in (None, "", "Магазин"):
+        sb.table("shop_settings").upsert({"id": 1, "title": DEMO_INTRO_TITLE}).execute()
+        print("Set the start-view title.")
+
+
+# «Вид» properties per demo product (migration 025); variants get the same list.
+DEMO_PROPERTIES = {
+    "Полуничне варення «Бабусине»": ["Полуниця"],
+    "Вишневе варення без кісточок": ["Вишня"],
+    "Абрикосовий джем з мигдалем": ["Абрикос", "З горіхами"],
+    "Чорносмородиновий джем без цукру": ["Чорна смородина"],
+    "Айвове варення скибочками": ["Айва"],
+    "Малинове варення «Лісове»": ["Малина"],
+    "Чорничне варення": ["Чорниця"],
+    "Пастила яблучна натуральна": ["Пастила", "Яблуко"],
+    "Горіхи в меду": ["Горіхи", "Мед"],
+    "Цукати з апельсинової кірки": ["Цукати", "Апельсин"],
+    "Картопля «Синеглазка»": ["Картопля"],
+    "Морква солодка": ["Морква"],
+    "Часник озимий": ["Часник"],
+    "Яблука «Симиренко»": ["Яблука", "Свіжі"],
+    "Сушені груші": ["Груші", "Сушені"],
+    "Огірки мариновані хрусткі": ["Огірки"],
+    "Помідори в желе": ["Помідори"],
+    "Аджика гостра домашня": ["Аджика", "Перець"],
+    "Капуста квашена з журавлиною": ["Капуста"],
+    "Мед липовий": ["Липовий"],
+    "Мед гречаний": ["Гречаний"],
+    "Чай трав'яний «Карпатський збір»": ["Чай"],
+    "Сушена м'ята": ["Мʼята"],
+    "Набір «Бабусина комора»": ["Подарунковий набір"],
+}
+
+
+def seed_properties(sb) -> None:
+    """Set properties on demo products that have none yet (needs migration 025)."""
+    try:
+        rows = sb.table("shop_products").select("id,title,properties").in_("title", list(DEMO_PROPERTIES)).execute().data or []
+    except Exception:
+        print("Skipping properties — run migrations/025_shop_product_properties.sql first.")
+        return
+    n = 0
+    for r in rows:
+        if not r.get("properties"):
+            sb.table("shop_products").update({"properties": DEMO_PROPERTIES[r["title"]]}).eq("id", r["id"]).execute()
+            n += 1
+    print(f"Set properties on {n} demo product(s).")
 
 
 def remove_demo(sb) -> None:
@@ -282,6 +343,8 @@ def main(dry_run: bool) -> None:
         seed_tastes(sb)
         seed_variants(sb)
         seed_showcase(sb)
+        seed_intro_title(sb)
+        seed_properties(sb)
     print("Dry run — nothing written." if dry_run else "Done.")
 
 

@@ -18,6 +18,7 @@
   --color-shop-divider: #D4D4D4;   /* 2px separators between tiles/areas */
   --color-shop-text: #221F1F;
   --color-shop-muted: #797878;
+  --color-shop-cream: #F6F3EC;     /* photo backdrops */
 
   /* Admin console («paper» palette): flat, square, 1px rules, one hover colour. */
   --color-adm-paper: #f7f9fc;

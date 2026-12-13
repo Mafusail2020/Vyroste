@@ -52,6 +52,14 @@ export interface ShopCategory {
   sort_order: number
   /** Published products in category — present on GET /api/shop/categories. */
   product_count?: number
+  /** Text above the grid (migration 024; absent before it). */
+  description?: string
+}
+
+/** Title + text of the «Усі товари» start view. */
+export interface ShopIntro {
+  title: string
+  description: string
 }
 
 export interface ShopProduct {
@@ -63,6 +71,8 @@ export interface ShopProduct {
   unit: ShopUnit
   photos: string[]
   tags: string[]
+  /** «Вид» properties for the category filter, e.g. «Чорниця» (migration 025; absent before it). */
+  properties?: string[]
   in_stock: boolean
   is_published: boolean
   /** Empty object when the admin set no taste. */

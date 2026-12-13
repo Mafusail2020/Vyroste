@@ -9,8 +9,9 @@ import ProductCard from '../components/shop/ProductCard'
 import ProductGallery from '../components/shop/ProductGallery'
 import TasteProfile from '../components/shop/TasteProfile'
 import QtyStepper from '../components/shop/QtyStepper'
-import ShopCartButton, { CART_PATH } from '../components/shop/ShopCartButton'
-import ShopFavoritesButton from '../components/shop/ShopFavoritesButton'
+import { CART_PATH } from '../components/shop/ShopCartButton'
+import ShopHeader from '../components/shop/ShopHeader'
+import { SHOP_WRAP } from '../components/shop/shopLayout'
 import FavoriteButton from '../components/shop/FavoriteButton'
 import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
@@ -48,9 +49,9 @@ function ProductView({ id }: { id: string }) {
   if (state === 'loading') {
     return (
       <div className="bg-white min-h-[calc(100vh-97px)]">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 animate-pulse">
-          <div className="h-4 bg-gray-100 rounded w-64" />
-          <div className="mt-5 h-8 bg-gray-100 rounded w-2/3" />
+        <ShopHeader />
+        <div className={`${SHOP_WRAP} py-8 animate-pulse`}>
+          <div className="h-8 bg-gray-100 rounded w-2/3" />
           <div className="mt-6 grid md:grid-cols-2 gap-10">
             <div className="aspect-square bg-gray-100 rounded" />
             <div className="h-64 bg-gray-100 rounded-lg" />
@@ -62,7 +63,9 @@ function ProductView({ id }: { id: string }) {
 
   if (state !== 'ok' || !product) {
     return (
-      <div className="bg-white min-h-[calc(100vh-97px)] px-6 py-24 text-center text-shop-text">
+      <div className="bg-white min-h-[calc(100vh-97px)] text-center text-shop-text">
+        <ShopHeader />
+        <div className="px-6 py-24">
         <h1 className="text-2xl font-bold">
           {state === 'notfound' ? 'Такого товару немає' : 'Не вдалося завантажити товар'}
         </h1>
@@ -72,6 +75,7 @@ function ProductView({ id }: { id: string }) {
         <Link to="/shop" className="mt-6 inline-flex h-12 items-center px-6 rounded-lg bg-shop-green text-white hover:bg-shop-green-dark">
           До магазину
         </Link>
+        </div>
       </div>
     )
   }
@@ -89,30 +93,12 @@ function ProductView({ id }: { id: string }) {
     toast.success(`«${displayTitle(p)}» додано в кошик`)
   }
 
-  const crumb = 'text-shop-muted hover:text-shop-red'
-
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
-        <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav className="text-sm" aria-label="Навігація">
-            <Link to="/shop" className={crumb}>Магазин</Link>
-            {p.category && (
-              <>
-                <span className="mx-2 text-shop-muted">›</span>
-                <Link to={`/shop?cat=${encodeURIComponent(p.category.slug)}`} className={crumb}>{p.category.name}</Link>
-              </>
-            )}
-          </nav>
-          <div className="flex gap-3">
-            <ShopFavoritesButton />
-            <ShopCartButton />
-          </div>
-        </div>
-
-        <h1 className="mt-4 text-2xl md:text-[28px] font-bold leading-tight">{displayTitle(p)}</h1>
+      <Seo title={p.title} description={p.description.slice(0, 160)} image={photos[0]} path={`/shop/${p.id}`} />
+      <ShopHeader active={p.category?.slug} />
+      <div className={`${SHOP_WRAP} py-6`}>
+        <h1 className="mt-2 text-2xl md:text-[28px] font-bold leading-tight">{displayTitle(p)}</h1>
 
         <div className="mt-6 grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12">
           <ProductGallery photos={photos} title={p.title} emoji={emoji} dimmed={!p.in_stock} />
@@ -181,9 +167,9 @@ function ProductView({ id }: { id: string }) {
       </div>
 
       {p.related.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 md:px-8 pb-10">
-          <h2 className="text-xl font-bold mb-4">Вам також може сподобатися</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 border-l-2 border-t-2 border-shop-divider">
+        <section className={`${SHOP_WRAP} pt-6 pb-16`}>
+          <h2 className="text-xl font-bold mb-6">Вам також може сподобатися</h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 md:gap-x-6 gap-y-10">
             {p.related.map(r => <ProductCard key={r.id} product={r} emoji={emoji} />)}
           </div>
         </section>

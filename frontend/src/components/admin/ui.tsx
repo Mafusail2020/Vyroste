@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 export type AdminTab =
   | 'nurseries' | 'reviews' | 'admins' | 'blog' | 'newsletter'
-  | 'shop_products' | 'shop_orders' | 'shop_showcase'
+  | 'shop_products' | 'shop_orders' | 'shop_showcase' | 'shop_categories'
 
 type NavItem = { key: AdminTab | 'knowledge'; label: string }
 
@@ -24,6 +24,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     { key: 'shop_products', label: 'Товари' },
     { key: 'shop_orders', label: 'Замовлення' },
     { key: 'shop_showcase', label: 'Вітрина' },
+    { key: 'shop_categories', label: 'Категорії' },
   ] },
   { label: 'Доступ', items: [
     { key: 'admins', label: 'Адміни' },

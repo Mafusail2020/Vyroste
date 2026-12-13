@@ -276,8 +276,8 @@ For every new feature or slice:
   - Admin `app/shop_admin.py` (`/api/shop/admin/...`, router-level `require_admin`): product CRUD
     + photo upload, orders list (paid only / done hidden by default) + counts + status/ТТН/note
     update (moving to `shipping` emails the buyer; re-stocking emails subscribers).
-  - UI follows Rozetka design (white page, `shop-*` palette tokens in `index.css`, flat tiles
-    split by 1px lines, collapsible filter sections, grid-density toggle): `/shop` (URL-synced filters),
+  - UI started as Rozetka design (white page, `shop-*` palette tokens in `index.css`, collapsible
+    filter sections); catalog layout restructured in Slice 24: `/shop` (URL-synced filters),
     `/shop/:id`, `/shop/cart` (localStorage `CartContext`, checkout form), `/shop/order/success`
     (polls status, clears cart once paid), cabinet «Мої замовлення» tab, nav «Магазин». Basket button (`ShopCartButton`) lives only on shop
     pages — never in the global header. Admin tabs «🛒 Товари» + «📦 Замовлення» (`components/admin/AdminShop*.tsx`).
@@ -290,3 +290,29 @@ For every new feature or slice:
     colour, outline badges, hatched texture for hidden/draft/unpaid. Shared primitives in `ui.tsx`:
     PageHead, Section, Stat, Empty, Confirm, Toggle, SkeletonRows, Spinner, AdminGate.
   - Newsletter preview keeps the real email look (green brand), since it previews the sent email.
+- [x] Slice 24 — Shop layout like francis-miot.com (structure only; our palette stays)
+  - Migration: `backend/migrations/024_shop_category_meta.sql` (`shop_categories.description`;
+    singleton `shop_settings` id=1 = title + text of the «Усі товари» start view). Only
+    `shop_settings.title` is shown now — the texts above the grid were removed (columns unused).
+    Seed: `python scripts/seed_shop.py` sets the start-view title «Магазин домашніх смаколиків».
+  - API: public `GET /api/shop/intro`; admin `GET /api/shop/admin/categories` (+ intro),
+    `PATCH .../categories/{id}`, `PUT .../intro`.
+  - Shared shop chrome (`components/shop/`): `ShopHeader` (search always visible + Обране + Кошик,
+    then shop categories as a menu) on catalog, product, cart and favourites; `BackToTop`;
+    `shopLayout.ts` = `SHOP_WRAP` (centred `max-w-7xl`, aligned with the site header).
+    No banner and no breadcrumb (both tried and removed): the page title is a plain bold heading
+    under the shop header.
+  - Catalog: title → «Вітрина» (start view only) → left sticky column «Фільтри» (counts in
+    brackets) | right column (sort left + count right,
+    3 large cards per row with gaps, «Показати ще»). No grid-size toggle.
+  - `ProductCard` default = centred card (square photo on `shop-cream`, name, price + always-visible
+    cart button; only НОВИНКА + «Немає в наявності» labels); `mini` = old flat tile for «Вітрина».
+  - Admin tab «Категорії» (`components/admin/AdminShopCategories.tsx`): category names + the
+    start-view title.
+  - Category filters: categories are picked only in the shop header menu (no list in the left
+    column). Migration `025_shop_product_properties.sql` adds `shop_products.properties text[]`
+    (free list, e.g. «Чорниця», «Липовий»; admin product form «Вид» with suggestions from the same
+    category; copied to variants). Inside a category the left column starts with «Вид» (that
+    category's properties) and «Смак» (from `taste`, level ≥ `TASTE_FILTER_MIN` = 3), then the
+    general filters. `/products?props=&taste=` (ANY within each); facets `properties` / `tastes`
+    are returned only for a selected category. Seed sets demo properties.

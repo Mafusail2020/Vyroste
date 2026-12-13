@@ -3,7 +3,7 @@
  * Every call requires an admin bearer token (attached by the axios instance).
  */
 import api from './api'
-import type { OrderStatus, ShopCategory, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
+import type { OrderStatus, ShopCategory, ShopIntro, ShopOrder, ShopProduct, ShopUnit, Taste } from './shopTypes'
 
 export interface VariantGroup {
   id: string
@@ -45,6 +45,8 @@ export interface ProductInput {
   category_id: string | null
   photos: string[]
   tags: string[]
+  /** Omitted when empty and never set (keeps saving working before migration 025). */
+  properties?: string[]
   in_stock: boolean
   is_published: boolean
   taste: Taste
@@ -87,6 +89,33 @@ export async function uploadProductPhoto(file: File): Promise<string> {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
   return r.data.url
+}
+
+/* ── Categories + start-view intro (title, text) ── */
+
+export interface AdminCategory extends ShopCategory {
+  description: string
+  /** All products in it, published or not. */
+  product_count: number
+}
+
+export interface CategoryMetaPatch {
+  name?: string
+  title?: string
+  description?: string
+}
+
+/** `intro` is null until migration 024 is applied. */
+export async function getAdminCategories(): Promise<{ categories: AdminCategory[]; intro: ShopIntro | null }> {
+  return (await api.get<{ categories: AdminCategory[]; intro: ShopIntro | null }>(`${BASE}/categories`)).data
+}
+
+export async function updateCategory(id: string, patch: CategoryMetaPatch): Promise<AdminCategory> {
+  return (await api.patch<AdminCategory>(`${BASE}/categories/${encodeURIComponent(id)}`, patch)).data
+}
+
+export async function updateIntro(patch: CategoryMetaPatch): Promise<ShopIntro> {
+  return (await api.put<ShopIntro>(`${BASE}/intro`, patch)).data
 }
 
 /* ── Orders ─────────────────────────────────────────────────────────────── */
