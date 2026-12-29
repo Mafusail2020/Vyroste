@@ -1,21 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import api from '../lib/api'
-import KbSidebar, { type KbCategory as SidebarCategory } from '../components/KbSidebar'
+import { articlesWord, categoryLink, type KbCategory } from '../lib/kb'
+import KbSidebar from '../components/KbSidebar'
 import Seo from '../components/Seo'
 import arrowCurveDown from '../assets/arrow_curve_down.png'
-
-interface Category {
-  id: string
-  name: string
-  slug: string
-  emoji: string | null
-  description: string | null
-  subcategories: string[] | null
-  article_count: number
-  read_count: number
-}
 
 interface ArticleCard {
   id: string
@@ -26,6 +16,7 @@ interface ArticleCard {
   tags: string[] | null
   views: number
   reading_minutes: number
+  category_ids: string[]
 }
 
 // Card accent cycles per row of three (green → coral → blue), like the mockup.
@@ -35,28 +26,35 @@ const ACCENTS = [
   { badgeBg: '#C2E3F5', badgeText: '#1A237E', bar: '#6AAEE0' },
 ]
 
+/** «Усі статті» on the landing shows this many at a time. */
+const PAGE = 24
+
 const HERO_IMG =
   'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=1100&q=70'
 
 export default function KnowledgePage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const navigation = useNavigationType()
+  const { hash } = useLocation()
   const category = params.get('category') ?? ''
+  const sub = params.get('sub') ?? ''
   const q = params.get('q') ?? ''
   const tag = params.get('tag') ?? ''
   const isLanding = !category && !q && !tag
 
-  const [categories, setCategories] = useState<Category[]>([])
+  const [categories, setCategories] = useState<KbCategory[]>([])
   const [catLoading, setCatLoading] = useState(true)
   const [articles, setArticles] = useState<ArticleCard[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [shown, setShown] = useState(PAGE)
 
   const gridRef = useRef<HTMLDivElement>(null)
   const dealtRef = useRef(false)
 
   useEffect(() => {
-    api.get<Category[]>('/api/knowledge/categories')
+    api.get<KbCategory[]>('/api/knowledge/categories')
       .then(r => setCategories(r.data))
       .catch(() => {})
       .finally(() => setCatLoading(false))
@@ -114,17 +112,30 @@ export default function KnowledgePage() {
   }, [categories, isLanding])
 
   useEffect(() => {
-    if (isLanding) { setLoading(false); return }
+    let current = true   // a slow answer for the previous topic must not replace this one
     setLoading(true)
     const qs = new URLSearchParams()
     if (category) qs.set('category', category)
+    if (sub) qs.set('sub', sub)
     if (q) qs.set('q', q)
     if (tag) qs.set('tag', tag)
     api.get<ArticleCard[]>(`/api/knowledge/articles?${qs.toString()}`)
-      .then(r => setArticles(r.data))
-      .catch(() => setArticles([]))
-      .finally(() => setLoading(false))
-  }, [category, q, tag, isLanding])
+      .then(r => { if (current) setArticles(r.data) })
+      .catch(() => { if (current) setArticles([]) })
+      .finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [category, sub, q, tag])
+
+  // Every topic opens at its top; «Back» (POP) keeps the browser's own position.
+  useEffect(() => {
+    if (navigation !== 'POP' && !hash) window.scrollTo(0, 0)
+  }, [category, sub, q, tag, hash, navigation])
+
+  // The section is only there once both lists have loaded (cards push it down).
+  const ready = isLanding && !loading && !catLoading
+  useEffect(() => {
+    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [ready, hash])
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault()
@@ -185,7 +196,7 @@ export default function KnowledgePage() {
                     <h2 className="font-black text-2xl text-slate-500 leading-tight">{c.name}</h2>
                     <div className="shrink-0 rounded-sm px-2.5 py-1 text-center leading-none" style={{ background: a.badgeBg }}>
                       <div className="font-black text-lg text-gray-700">{c.article_count}</div>
-                      <div className="text-[10px] text-gray-500">статті</div>
+                      <div className="text-[10px] text-gray-500">{articlesWord(c.article_count)}</div>
                     </div>
                   </div>
                   {/* progress rule: accent share = read / total articles */}
@@ -195,23 +206,23 @@ export default function KnowledgePage() {
                 {c.description && <p className="text-sm text-gray-500 leading-relaxed mb-3">{c.description}</p>}
 
                 {/* Subcategories — full-bleed light-green hover */}
-                {(c.subcategories?.length ?? 0) > 0 && (
+                {(c.subs?.length ?? 0) > 0 && (
                   <ul className="mb-4 flex-1">
-                    {c.subcategories!.map(s => (
-                      <li key={s}>
+                    {c.subs.map(s => (
+                      <li key={s.id}>
                         <Link
-                          to={`/knowledge?category=${c.slug}`}
+                          to={categoryLink(c, s)}
                           className="group flex items-center gap-2 text-[15px] text-gray-600 -mx-5 px-5 py-1.5 hover:bg-[#E6F0D5] transition-colors duration-200"
                         >
                           <span className="text-[#4B9F2F] text-sm leading-none transition-transform duration-200 group-hover:translate-x-0.5">▸</span>
-                          {s}
+                          {s.name}
                         </Link>
                       </li>
                     ))}
                   </ul>
                 )}
 
-                <Link to={`/knowledge?category=${c.slug}`} className="mt-auto text-sm font-bold text-forest hover:underline">
+                <Link to={categoryLink(c)} className="mt-auto text-sm font-bold text-forest hover:underline">
                   Подивитись всі статті ▸
                 </Link>
               </div>
@@ -229,16 +240,50 @@ export default function KnowledgePage() {
             </div>
           )}
         </div>
+
+        {/* Every article, newest first */}
+        {articles.length > 0 && (
+          <section id="usi-statti" className="mt-16 scroll-mt-28">
+            <div className="flex items-baseline gap-3 mb-4">
+              <h2 className="text-3xl font-black text-navy">Усі статті</h2>
+              <span className="text-lg text-gray-400 tabular-nums">{articles.length}</span>
+            </div>
+            <ul className="grid grid-cols-1 lg:grid-cols-2 gap-x-10">
+              {articles.slice(0, shown).map(a => (
+                <li key={a.id} className="border-t border-gray-200">
+                  <Link to={`/knowledge/${a.slug}`} className="group flex gap-4 py-4">
+                    {a.cover_image
+                      ? <img src={a.cover_image} alt="" loading="lazy" className="w-20 h-16 rounded object-cover shrink-0" />
+                      : <span className="w-20 h-16 rounded bg-card-green flex items-center justify-center text-2xl shrink-0">📄</span>}
+                    <span className="min-w-0">
+                      <span className="block font-bold text-slate-600 leading-snug group-hover:text-forest transition-colors">{a.title}</span>
+                      <span className="block text-xs text-gray-500 mt-1.5">
+                        {[
+                          ...categories.filter(c => a.category_ids?.includes(c.id)).map(c => c.name),
+                          `${a.reading_minutes} хв читання`,
+                        ].join(' · ')}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {articles.length > shown && (
+              <button type="button" onClick={() => setShown(n => n + PAGE)}
+                className="mt-6 px-5 py-2.5 rounded-md border border-forest text-forest text-sm font-bold hover:bg-forest hover:text-white transition-colors">
+                Показати ще {Math.min(PAGE, articles.length - shown)}
+              </button>
+            )}
+          </section>
+        )}
       </div>
     </div>
   )
 
   /* ── Filtered: editorial article feed + sidebar ───────────────────────── */
   const activeCat = categories.find(c => c.slug === category)
-  const heading = q ? `Пошук: «${q}»` : tag ? `#${tag}` : activeCat?.name || 'База знань'
-  const sidebarCats: SidebarCategory[] = categories.map(c => ({
-    id: c.id, name: c.name, slug: c.slug, emoji: c.emoji, subcategories: c.subcategories,
-  }))
+  const activeSub = activeCat?.subs?.find(s => s.slug === sub)
+  const heading = q ? `Пошук: «${q}»` : tag ? `#${tag}` : activeSub?.name || activeCat?.name || 'База знань'
 
   return (
     <div className="bg-cream min-h-screen">
@@ -249,16 +294,33 @@ export default function KnowledgePage() {
           {/* ── Main feed ── */}
           <div className="w-full lg:w-8/12">
             {/* Header */}
+            {activeCat && activeSub && (
+              <Link to={categoryLink(activeCat)} className="inline-block mb-3 text-sm text-gray-500 hover:text-forest">← {activeCat.name}</Link>
+            )}
             <h1 className="text-4xl font-black text-navy uppercase tracking-tight leading-none">{heading}</h1>
-            {activeCat?.description && (
+            {activeCat?.description && !activeSub && (
               <p className="text-sm text-gray-400 mt-4 max-w-md leading-relaxed whitespace-pre-line">{activeCat.description}</p>
             )}
             <div className="flex items-center gap-3 mt-6 mb-12">
               <div className="bg-card-green px-4 py-1.5 rounded-sm">
                 <span className="text-5xl font-black text-slate-700 leading-none tabular-nums">{loading ? '—' : articles.length}</span>
               </div>
-              <span className="text-2xl text-gray-400">статті</span>
+              <span className="text-2xl text-gray-400">{articlesWord(articles.length)}</span>
             </div>
+
+            {/* On phones the sidebar with the topics is far below the articles */}
+            {activeCat && activeCat.subs?.some(s => s.article_count > 0) && (
+              <nav aria-label="Підтеми" className="lg:hidden flex flex-wrap gap-2 -mt-6 mb-10">
+                {activeCat.subs.filter(s => s.article_count > 0).map(s => (
+                  <Link key={s.id} to={categoryLink(activeCat, s)} aria-current={s === activeSub ? 'page' : undefined}
+                    className={`px-3 py-2 rounded-full text-sm ${
+                      s === activeSub ? 'bg-forest text-white' : 'bg-white border border-gray-200 text-gray-600'
+                    }`}>
+                    {s.name}
+                  </Link>
+                ))}
+              </nav>
+            )}
 
             {/* Feed */}
             {loading ? (
@@ -292,8 +354,9 @@ export default function KnowledgePage() {
           {/* ── Sidebar ── */}
           <aside className="w-full lg:w-4/12">
             <KbSidebar
-              categories={sidebarCats}
+              categories={categories}
               activeSlug={category || undefined}
+              activeSub={sub || undefined}
               initialQuery={q}
             />
           </aside>

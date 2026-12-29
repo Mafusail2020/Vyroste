@@ -2,14 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search, ChevronRight, ChevronDown } from 'lucide-react'
 import api from '../lib/api'
-
-export interface KbCategory {
-  id: string
-  name: string
-  slug: string
-  emoji: string | null
-  subcategories?: string[] | null
-}
+import { categoryLink, type KbCategory } from '../lib/kb'
 
 interface RecentArticle {
   id: string
@@ -24,10 +17,13 @@ interface RecentArticle {
 export default function KbSidebar({
   categories,
   activeSlug,
+  activeSub,
   initialQuery = '',
 }: {
   categories: KbCategory[]
   activeSlug?: string
+  /** Slug of the open subcategory of the active category. */
+  activeSub?: string
   initialQuery?: string
 }) {
   const navigate = useNavigate()
@@ -76,10 +72,8 @@ export default function KbSidebar({
         <p className="font-black text-sm uppercase tracking-wide text-navy mb-3">Категорії</p>
         <nav className="space-y-1.5">
           <Link
-            to="/knowledge"
-            className={`block px-1 py-1 text-[15px] transition-colors ${
-              !activeSlug ? 'text-forest font-semibold' : 'text-gray-600 hover:text-forest'
-            }`}
+            to="/knowledge#usi-statti"
+            className="block px-1 py-1 text-[15px] text-gray-600 hover:text-forest transition-colors"
           >
             Усі статті
           </Link>
@@ -87,7 +81,7 @@ export default function KbSidebar({
           {categories.map(c => {
             const isActive = activeSlug === c.slug
             const isOpen   = open.has(c.slug) || isActive   // active category stays expanded
-            const subs     = c.subcategories ?? []
+            const subs     = c.subs ?? []
             const Chevron  = isOpen ? ChevronDown : ChevronRight
             return (
               <div key={c.id}>
@@ -105,7 +99,7 @@ export default function KbSidebar({
                     <span className="w-4 shrink-0" />
                   )}
                   <Link
-                    to={`/knowledge?category=${c.slug}`}
+                    to={categoryLink(c)}
                     className={`text-[17px] font-bold transition-colors ${
                       isActive ? 'text-forest' : 'text-navy hover:text-forest'
                     }`}
@@ -114,11 +108,22 @@ export default function KbSidebar({
                   </Link>
                 </div>
 
-                {/* Subcategories: plain, non-filtering labels */}
+                {/* Subcategories; the ones without articles yet are plain labels */}
                 {isOpen && subs.length > 0 && (
                   <ul className="mt-1 mb-2 ml-5 space-y-1">
                     {subs.map(s => (
-                      <li key={s} className="text-[15px] text-gray-500">{s}</li>
+                      <li key={s.id} className="text-[15px]">
+                        {s.article_count === 0 ? <span className="text-gray-500">{s.name}</span> : (
+                          <Link to={categoryLink(c, s)}
+                            className={`transition-colors ${
+                              isActive && activeSub === s.slug
+                                ? 'text-forest font-semibold'
+                                : 'text-gray-600 underline decoration-gray-300 underline-offset-4 hover:text-forest'
+                            }`}>
+                            {s.name} <span className="text-xs text-gray-400 tabular-nums">{s.article_count}</span>
+                          </Link>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 )}

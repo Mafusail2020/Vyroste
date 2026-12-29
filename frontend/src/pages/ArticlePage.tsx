@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import type { JSONContent } from '@tiptap/react'
 import api from '../lib/api'
-import { renderArticleHtml, extractToc, slugifyHeading } from '../lib/tiptap'
-import KbSidebar, { type KbCategory } from '../components/KbSidebar'
+import { categoryLink, type KbCategory } from '../lib/kb'
+import { renderArticleHtml, extractToc, internalPath, slugifyHeading } from '../lib/tiptap'
+import KbSidebar from '../components/KbSidebar'
 import ArticleToc from '../components/ArticleToc'
 import BookmarkButton from '../components/BookmarkButton'
 import Seo from '../components/Seo'
@@ -19,10 +20,13 @@ interface RelatedArticle {
 
 interface Article {
   id: string
-  category_id: string | null
+  /** Main one first. */
+  category_ids: string[]
+  subcategory_ids: string[]
   title: string
   slug: string
   excerpt: string | null
+  seo_description: string | null
   content: JSONContent
   cover_image: string | null
   tags: string[] | null
@@ -35,6 +39,8 @@ interface Article {
 
 export default function ArticlePage() {
   const { slug } = useParams<{ slug: string }>()
+  const navigate = useNavigate()
+  const navigation = useNavigationType()
   const [article, setArticle] = useState<Article | null>(null)
   const [categories, setCategories] = useState<KbCategory[]>([])
   const [loading, setLoading] = useState(true)
@@ -45,6 +51,12 @@ export default function ArticlePage() {
   useEffect(() => {
     api.get<KbCategory[]>('/api/knowledge/categories').then(r => setCategories(r.data)).catch(() => {})
   }, [])
+
+  // Links from the bottom of a long page must open an article at its beginning.
+  // «Back» (POP) keeps the browser's own scroll position.
+  useEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0)
+  }, [slug, navigation])
 
   useEffect(() => {
     if (!slug) return
@@ -73,7 +85,15 @@ export default function ArticlePage() {
     })
   }, [html])
 
-  const activeCat = categories.find(c => c.id === article?.category_id)
+  /** Links between our own articles open without reloading the site. */
+  function followLink(e: React.MouseEvent) {
+    const path = internalPath((e.target as Element).closest('a')?.getAttribute('href') ?? '')
+    if (!path || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    navigate(path)
+  }
+
+  const topics = (article?.category_ids ?? []).flatMap(id => categories.find(c => c.id === id) ?? [])
 
   if (loading) return (
     <div className="max-w-6xl mx-auto px-6 py-10">
@@ -94,19 +114,27 @@ export default function ArticlePage() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-10">
-      <Seo title={article.title} description={article.excerpt} image={article.cover_image} type="article" path={`/knowledge/${article.slug}`} />
+      <Seo title={article.title} description={article.seo_description || article.excerpt} image={article.cover_image} type="article" path={`/knowledge/${article.slug}`} />
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-10">
 
         {/* ── Main: article ── */}
         <article className="min-w-0">
-          <Link to="/knowledge" className="text-sm text-gray-400 hover:text-forest">← База знань</Link>
-
-          {activeCat && (
-            <Link to={`/knowledge?category=${activeCat.slug}`}
-              className="inline-block ml-4 text-xs font-bold uppercase tracking-wide text-forest bg-forest/10 px-2.5 py-1 rounded-full">
-              {activeCat.emoji} {activeCat.name}
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link to="/knowledge" className="text-sm text-gray-400 hover:text-forest">← База знань</Link>
+            {topics.map(c => (
+              <span key={c.id} className="inline-flex flex-wrap items-center gap-2">
+                <Link to={categoryLink(c)}
+                  className="text-xs font-bold uppercase tracking-wide text-forest bg-forest/10 px-2.5 py-1 rounded-full">
+                  {c.emoji} {c.name}
+                </Link>
+                {(c.subs ?? []).filter(s => article.subcategory_ids.includes(s.id)).map(s => (
+                  <Link key={s.id} to={categoryLink(c, s)} className="text-xs text-gray-500 hover:text-forest hover:underline">
+                    {s.name}
+                  </Link>
+                ))}
+              </span>
+            ))}
+          </div>
 
           <h1 className="text-3xl md:text-4xl font-black text-gray-900 leading-tight mt-3 mb-3">{article.title}</h1>
 
@@ -123,7 +151,7 @@ export default function ArticlePage() {
             <img src={article.cover_image} alt={article.title} className="w-full rounded-2xl object-cover mb-8 max-h-96" />
           )}
 
-          <div ref={contentRef} className="prose-article" dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={contentRef} onClick={followLink} className="prose-article" dangerouslySetInnerHTML={{ __html: html }} />
 
           {(article.tags?.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-2 mt-8 pt-6 border-t border-gray-100">
@@ -162,7 +190,7 @@ export default function ArticlePage() {
         <aside className="space-y-8">
           <div className="sticky top-24 space-y-8">
             <ArticleToc items={toc} />
-            <KbSidebar categories={categories} activeSlug={activeCat?.slug} />
+            <KbSidebar categories={categories} activeSlug={topics[0]?.slug} />
           </div>
         </aside>
       </div>
