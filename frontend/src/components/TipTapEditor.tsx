@@ -1,9 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useEditor, useEditorState, EditorContent, type Editor, type JSONContent } from '@tiptap/react'
 import Placeholder from '@tiptap/extension-placeholder'
-import { toast } from 'react-hot-toast'
-import api from '../lib/api'
 import { articleExtensions } from '../lib/tiptap'
+import { ImageFiles, insertImages } from '../lib/imageFiles'
+import LinkPanel, { type LinkTarget } from './LinkPanel'
 import { looksLikeMarkdown, markdownToHtml } from '../lib/markdownPaste'
 
 interface Props {
@@ -14,11 +14,15 @@ interface Props {
   /** Tailwind `top-*` classes: where the toolbar sticks while a long text
    * scrolls. The default sits right under the site header (96px + border). */
   toolbarTop?: string
+  /** Articles offered by the link button. Without them there is no button. */
+  linkTargets?: LinkTarget[]
+  /** True while a picture is uploading: saving now would lose it. */
+  onUploading?: (busy: boolean) => void
 }
 
 const NO_FORMAT = {
   bold: false, italic: false, h2: false, h3: false,
-  bulletList: false, orderedList: false, blockquote: false, table: false,
+  bulletList: false, orderedList: false, blockquote: false, table: false, link: false,
 }
 
 function Btn({ on, active, children, label }: {
@@ -44,13 +48,16 @@ const Divider = () => <span className="w-px h-5 bg-gray-200 mx-1" />
 export default function TipTapEditor({
   initialContent, onChange, uploadUrl = '/api/knowledge/upload',
   placeholder = 'Почніть писати статтю…', toolbarTop = 'top-[97px]',
+  linkTargets, onUploading,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [linking, setLinking] = useState(false)
 
   const editor = useEditor({
     extensions: [
       ...articleExtensions,
       Placeholder.configure({ placeholder }),
+      ImageFiles.configure({ uploadUrl, onUploading }),
     ],
     content: initialContent && 'type' in initialContent ? initialContent : '',
     onUpdate: ({ editor }) => onChange(editor.getJSON()),
@@ -87,23 +94,11 @@ export default function TipTapEditor({
       orderedList: editor.isActive('orderedList'),
       blockquote: editor.isActive('blockquote'),
       table: editor.isActive('table'),
+      link: editor.isActive('link'),
     } : NO_FORMAT,
   }) ?? NO_FORMAT
 
   if (!editor) return null
-
-  async function uploadImage(file: File) {
-    const fd = new FormData()
-    fd.append('file', file)
-    try {
-      const r = await api.post<{ url: string }>(uploadUrl, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      editor!.chain().focus().setImage({ src: r.data.url }).run()
-    } catch {
-      toast.error('Не вдалось завантажити зображення')
-    }
-  }
 
   return (
     // No overflow-hidden here: it would stop the toolbar from sticking.
@@ -121,7 +116,12 @@ export default function TipTapEditor({
           <Btn label="Нумерований" on={() => editor.chain().focus().toggleOrderedList().run()} active={format.orderedList}>1.</Btn>
           <Btn label="Цитата" on={() => editor.chain().focus().toggleBlockquote().run()} active={format.blockquote}>❝</Btn>
           <Divider />
-          <Btn label="Зображення" on={() => fileRef.current?.click()}>🖼️</Btn>
+          <Btn label="Зображення (або вставте Ctrl+V чи перетягніть у текст)" on={() => fileRef.current?.click()}>🖼️</Btn>
+          {linkTargets && (
+            <Btn label="Посилання на статтю або сайт" on={() => setLinking(v => !v)} active={format.link || linking}>
+              Посилання
+            </Btn>
+          )}
           {!format.table && (
             <Btn label="Вставити таблицю"
               on={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
@@ -129,8 +129,13 @@ export default function TipTapEditor({
             </Btn>
           )}
           <input
-            ref={fileRef} type="file" accept="image/*" hidden
-            onChange={e => { const f = e.target.files?.[0]; if (f) uploadImage(f); e.target.value = '' }}
+            ref={fileRef} type="file" accept="image/*" multiple hidden
+            onChange={e => {
+              const files = Array.from(e.target.files ?? [])
+              e.target.value = ''
+              editor.commands.focus()
+              if (files.length) insertImages(editor, files, editor.state.selection.to, { uploadUrl, onUploading })
+            }}
           />
         </div>
 
@@ -146,6 +151,10 @@ export default function TipTapEditor({
             <Divider />
             <Btn label="Видалити всю таблицю" on={() => editor.chain().focus().deleteTable().run()}>Видалити</Btn>
           </div>
+        )}
+
+        {linking && linkTargets && (
+          <LinkPanel editor={editor} targets={linkTargets} onClose={() => setLinking(false)} />
         )}
       </div>
 

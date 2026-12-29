@@ -1,14 +1,45 @@
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
+import Link from '@tiptap/extension-link'
 import { TableKit } from '@tiptap/extension-table'
 import { generateHTML } from '@tiptap/html'
 import type { JSONContent } from '@tiptap/react'
+
+const siteHost = (url: string) => new URL(url).host.replace(/^www\./, '')
+const SITE_HOST = siteHost(import.meta.env.VITE_SITE_URL || 'https://vyroste.com.ua')
+
+/** Path of a link to our own site («/knowledge/…»), or null for other sites. */
+export function internalPath(href: string): string | null {
+  if (/^\/(?!\/)/.test(href)) return href
+  try {
+    const url = new URL(href)
+    return /^https?:$/.test(url.protocol) && siteHost(href) === SITE_HOST
+      ? url.pathname + url.search + url.hash
+      : null
+  } catch {
+    return null
+  }
+}
+
+// Links open in a new tab with rel=nofollow by default. Links to our own pages
+// must not: they open in place, and search engines should follow them.
+const ArticleLink = Link.extend({
+  renderHTML(props) {
+    const [tag, attrs, hole] = this.parent!(props) as [string, Record<string, unknown>, 0]
+    if (internalPath(String(attrs.href ?? ''))) {
+      delete attrs.target
+      delete attrs.rel
+    }
+    return [tag, attrs, hole]
+  },
+}).configure({ openOnClick: false })
 
 // Extensions shared by the editor and the read-time HTML renderer so both
 // agree on the document schema. (Placeholder is editor-only, added there.)
 // Without the table nodes the editor silently turns every pasted cell into a paragraph.
 export const articleExtensions = [
-  StarterKit,
+  StarterKit.configure({ link: false }),
+  ArticleLink,
   Image,
   // The wrapper lets wide tables scroll sideways on phones.
   TableKit.configure({ table: { resizable: false, renderWrapper: true } }),
