@@ -8,7 +8,7 @@ those references to `handle_shop_payment` (never to the Premium logic).
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.auth import get_current_user, get_current_user_optional
@@ -289,9 +289,10 @@ async def suggest(q: str = "", limit: int = Query(8, ge=1, le=12)):
 
 
 @router.get("/products/{product_id}")
-async def get_product(product_id: str):
+async def get_product(product_id: str, x_prerender: str | None = Header(default=None)):
     """One published product + `category` + its group's `variants` (+ `variant_attribute`)
-    + up to 4 `related` tiles from its category (other groups only)."""
+    + up to 4 `related` tiles from its category (other groups only).
+    The nightly site build sends `X-Prerender`, so it isn't counted as a view."""
     sb = get_supabase()
     try:
         res = (
@@ -304,10 +305,11 @@ async def get_product(product_id: str):
     if not product:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Товар не знайдено")
 
-    try:
-        sb.table("shop_products").update({"views": (product.get("views") or 0) + 1}).eq("id", product_id).execute()
-    except Exception:
-        pass   # view counter is best-effort
+    if not x_prerender:
+        try:
+            sb.table("shop_products").update({"views": (product.get("views") or 0) + 1}).eq("id", product_id).execute()
+        except Exception:
+            pass   # view counter is best-effort
 
     product = norm_product(product)
     group = product["variant_group"]
