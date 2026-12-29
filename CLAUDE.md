@@ -331,3 +331,13 @@ For every new feature or slice:
     served without slash redirects, SPA fallback, immutable `/assets` cache).
     `.github/workflows/deploy-frontend.yml` builds + prerenders on push to `main` (wakes the API
     first) and uploads `dist/` to HQ20 over FTPS.
+- [x] Fixes after content launch — knowledge base editor (`fix/kb-editor`)
+  - `articleExtensions` (`lib/tiptap.ts`) is the single schema for the editor and the article page;
+    it includes tables (`TableKit`). A node missing there is silently dropped on paste.
+    Keep all `@tiptap/*` packages on the same version (peer deps are exact).
+  - `lib/markdownPaste.ts`: plain-text clipboards with Markdown are converted (`marked`, lazy chunk).
+  - Tags: `lib/tags.ts` `addTags` (comma / Enter; text left in the field is saved too). Tag links go
+    to `/knowledge?tag=`. Search (`search_articles`) runs in Python over title/excerpt/tags;
+    words = AND, comma = OR.
+  - Article URL (slug) follows the title only while the article is a never-opened draft; after that
+    it is frozen so links keep working. `PATCH` with null clears category/excerpt/cover.
