@@ -124,7 +124,7 @@ export default function ArticlePage() {
           {(article.tags?.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-2 mt-8 pt-6 border-t border-gray-100">
               {article.tags!.map(t => (
-                <Link key={t} to={`/knowledge?q=${encodeURIComponent(t)}`}
+                <Link key={t} to={`/knowledge?tag=${encodeURIComponent(t)}`}
                   className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 hover:bg-forest/10 hover:text-forest">
                   #{t}
                 </Link>

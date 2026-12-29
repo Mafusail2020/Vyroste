@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast'
 import { ArrowLeft, Check, Circle, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import type { JSONContent } from '@tiptap/react'
 import api from '../lib/api'
+import { addTags } from '../lib/tags'
 import TipTapEditor from '../components/TipTapEditor'
 import { AdminGate, AdminShell, Empty, PageHead, Section, Spinner } from '../components/admin/ui'
 
@@ -63,8 +64,14 @@ export default function AdminKnowledgePage() {
     api.get<Article[]>('/api/knowledge/admin/articles').then(r => setArticles(r.data)).catch(() => {})
   }
 
+  /** Open the editor (or the list, with null). Half-typed tags never carry over. */
+  function showForm(next: FormState | null) {
+    setTagInput('')
+    setForm(next)
+  }
+
   function openEdit(a: Article) {
-    setForm({
+    showForm({
       id: a.id, category_id: a.category_id ?? '', title: a.title, excerpt: a.excerpt ?? '',
       cover_image: a.cover_image ?? '', tags: a.tags ?? [], published: a.published,
       content: a.content && (a.content as JSONContent).type ? a.content : EMPTY_DOC,
@@ -80,7 +87,7 @@ export default function AdminKnowledgePage() {
       title: form.title.trim(),
       excerpt: form.excerpt.trim() || null,
       cover_image: form.cover_image.trim() || null,
-      tags: form.tags,
+      tags: addTags(form.tags, tagInput),   // include a tag typed without Enter
       published: form.published,
       content: form.content,
     }
@@ -88,7 +95,7 @@ export default function AdminKnowledgePage() {
       if (form.id) await api.patch(`/api/knowledge/articles/${form.id}`, payload)
       else await api.post('/api/knowledge/articles', payload)
       toast.success('Збережено')
-      setForm(null)
+      showForm(null)
       loadAll()
     } catch {
       toast.error('Помилка збереження')
@@ -135,13 +142,13 @@ export default function AdminKnowledgePage() {
   /* ── Editor view ── */
   if (form) return (
     <AdminShell active="knowledge">
-      <button onClick={() => setForm(null)} className="inline-flex items-center gap-1.5 text-sm text-adm-muted hover:text-adm-ink mb-3">
+      <button onClick={() => showForm(null)} className="inline-flex items-center gap-1.5 text-sm text-adm-muted hover:text-adm-ink mb-3">
         <ArrowLeft className="w-4 h-4" /> Назад до списку
       </button>
       <PageHead title={form.id ? 'Редагувати статтю' : 'Нова стаття'}
         actions={
           <>
-            <button onClick={() => setForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
+            <button onClick={() => showForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
             <button onClick={save} disabled={saving} className="adm-btn adm-btn-primary">
               {saving && <Spinner />}{saving ? 'Збереження…' : 'Зберегти'}
             </button>
@@ -220,29 +227,41 @@ export default function AdminKnowledgePage() {
             </div>
           )}
           <input id="kb-tags"
-            type="text" value={tagInput} onChange={e => setTagInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ',') {
-                e.preventDefault()
-                const t = tagInput.trim().replace(/,$/, '')
-                if (t) setForm(f => f && f.tags.includes(t) ? f : (f && { ...f, tags: [...f.tags, t] }))
-                setTagInput('')
-              }
+            type="text" value={tagInput}
+            onChange={e => {
+              const v = e.target.value
+              if (!/[,;]/.test(v)) { setTagInput(v); return }
+              // A comma, typed or pasted, finishes the tags before it.
+              const cut = Math.max(v.lastIndexOf(','), v.lastIndexOf(';'))
+              setForm(f => f && { ...f, tags: addTags(f.tags, v.slice(0, cut)) })
+              setTagInput(v.slice(cut + 1).trimStart())
             }}
-            placeholder="Теги — Enter після кожного"
+            onKeyDown={e => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              setForm(f => f && { ...f, tags: addTags(f.tags, tagInput) })
+              setTagInput('')
+            }}
+            placeholder="томати, розсада, теплиця"
+            aria-describedby="kb-tags-hint"
             className="adm-input"
           />
+          <p id="kb-tags-hint" className="adm-caption mt-1.5">
+            Через кому або Enter. Теги видно внизу статті, за ними працює пошук.
+          </p>
         </div>
 
         {/* Body */}
         <Section title="Текст статті">
           <div className="bg-adm-surface">
-            <TipTapEditor key={form.id ?? 'new'} initialContent={form.content} onChange={doc => setForm(f => f && { ...f, content: doc })} />
+            <TipTapEditor key={form.id ?? 'new'} initialContent={form.content}
+              toolbarTop="top-[145px] lg:top-[97px]" /* the admin tab strip adds 48px on small screens */
+              onChange={doc => setForm(f => f && { ...f, content: doc })} />
           </div>
         </Section>
 
         <div className="flex justify-end gap-2 pt-5 border-t border-adm-line">
-          <button onClick={() => setForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
+          <button onClick={() => showForm(null)} className="adm-btn adm-btn-quiet">Скасувати</button>
           <button onClick={save} disabled={saving} className="adm-btn adm-btn-primary">
             {saving && <Spinner />}{saving ? 'Збереження…' : 'Зберегти'}
           </button>
@@ -257,7 +276,7 @@ export default function AdminKnowledgePage() {
       <PageHead title="База знань"
         caption={<span className="tnum">Статей: {articles.length} · Категорій: {categories.length}</span>}
         actions={
-          <button onClick={() => setForm(emptyForm())} className="adm-btn adm-btn-primary">
+          <button onClick={() => showForm(emptyForm())} className="adm-btn adm-btn-primary">
             <Plus className="w-4 h-4" /> Нова стаття
           </button>
         } />
@@ -305,6 +324,9 @@ export default function AdminKnowledgePage() {
                     <p className="font-semibold text-adm-heading truncate">{a.title}</p>
                   </div>
                   <p className="adm-caption tnum mt-0.5">{a.views} перегл. · /{a.slug}</p>
+                  {(a.tags?.length ?? 0) > 0 && (
+                    <p className="adm-caption mt-0.5">{a.tags!.map(t => `#${t}`).join('  ')}</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button onClick={() => togglePublish(a)} title={a.published ? 'Приховати' : 'Опублікувати'}
