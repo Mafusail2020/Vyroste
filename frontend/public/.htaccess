@@ -18,6 +18,9 @@ RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# Articles whose URL changed when they were renamed
+RewriteRule ^knowledge/yak-vyrostyty-mitsnu-rozsadu-tomativ-udoma/?$ /knowledge/povnyy-hayd-po-tomatakh-yak-vyrostyty-mitsnu-rozsadu-tomativ-udoma [L,R=301]
+
 # Hashed build assets never change → cache for a year
 RewriteRule ^assets/ - [E=VY_IMMUTABLE:1]
 
@@ -30,8 +33,10 @@ RewriteRule ^(.*?)/?$ $1/index.html [L]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]
 
-# Everything else → the SPA, React Router renders the route
-RewriteRule ^ index.html [L]
+# Everything else → the empty SPA shell, React Router renders the route.
+# Not index.html: that is the prerendered homepage, and its canonical tag would
+# tell Google that every new article is a copy of the homepage.
+RewriteRule ^ app.html [L]
 
 <IfModule mod_headers.c>
   Header set Cache-Control "public, max-age=31536000, immutable" env=VY_IMMUTABLE
