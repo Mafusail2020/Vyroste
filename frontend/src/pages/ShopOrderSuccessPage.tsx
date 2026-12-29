@@ -50,7 +50,7 @@ export default function ShopOrderSuccessPage() {
 
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] px-6 py-20 text-center text-shop-text *:max-w-xl *:mx-auto">
-      <Seo title="Замовлення" path="/shop/order/success" />
+      <Seo title="Замовлення" path="/shop/order/success" noindex />
 
       {phase === 'checking' && (
         <>

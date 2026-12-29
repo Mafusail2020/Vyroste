@@ -49,7 +49,7 @@ export default function FavoritesPage() {
 
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
-      <Seo title="Обране" path={FAVORITES_PATH} />
+      <Seo title="Обране" path={FAVORITES_PATH} noindex />
       <ShopHeader />
       <div className={`${SHOP_WRAP} pt-8 pb-16`}>
         <h1 className="mb-8 text-2xl md:text-3xl font-bold">Обране {fav.count > 0 && <span className="text-shop-muted font-normal">({fav.count})</span>}</h1>

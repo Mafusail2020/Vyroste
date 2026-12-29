@@ -131,9 +131,15 @@ export default function KnowledgePage() {
     navigate(search.trim() ? `/knowledge?q=${encodeURIComponent(search.trim())}` : '/knowledge')
   }
 
+  const seo = (
+    <Seo title="База знань" path="/knowledge"
+      description="Гіди по вирощуванню, поради агрономів та відповіді на найпоширеніші питання садівників." />
+  )
+
   /* ── Landing: category grid ───────────────────────────────────────────── */
   if (isLanding) return (
     <div className="bg-cream min-h-screen">
+      {seo}
       <div className="max-w-6xl mx-auto px-6 py-12">
 
         {/* Intro + hero */}
@@ -236,7 +242,7 @@ export default function KnowledgePage() {
 
   return (
     <div className="bg-cream min-h-screen">
-      <Seo title="База знань" description="Гіди по вирощуванню, поради агрономів та відповіді на найпоширеніші питання садівників." path="/knowledge" />
+      {seo}
       <div className="max-w-6xl mx-auto px-6 py-12">
         <div className="flex flex-col lg:flex-row gap-12">
 

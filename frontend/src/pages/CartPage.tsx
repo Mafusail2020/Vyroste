@@ -133,7 +133,7 @@ export default function CartPage() {
   if (cart.lines.length === 0) {
     return (
       <div className="bg-white min-h-[calc(100vh-97px)] text-center text-shop-text">
-        <Seo title="Кошик" path={CART_PATH} />
+        <Seo title="Кошик" path={CART_PATH} noindex />
         <ShopHeader />
         <div className="px-6 py-24">
         <ShoppingCart className="mx-auto w-16 h-16 text-shop-line" aria-hidden="true" />
@@ -154,7 +154,7 @@ export default function CartPage() {
 
   return (
     <div className="bg-white min-h-[calc(100vh-97px)] text-shop-text">
-      <Seo title="Кошик" path={CART_PATH} />
+      <Seo title="Кошик" path={CART_PATH} noindex />
       <ShopHeader />
       <div className={`${SHOP_WRAP} pt-8 pb-16`}>
       <h1 className="text-2xl md:text-3xl font-bold">Оформлення замовлення</h1>
