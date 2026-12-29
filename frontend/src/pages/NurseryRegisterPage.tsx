@@ -9,7 +9,7 @@ import * as L from 'leaflet'
 import { type JSONContent } from '@tiptap/react'
 import {
   ArrowLeft, Sprout, MapPin, Tags, Phone, Images, Globe, Video, Coins,
-  UploadCloud, X, Loader2, Check, Plus, Trash2,
+  UploadCloud, X, Loader2, Check, Plus, Trash2, Search,
 } from 'lucide-react'
 import api from '../lib/api'
 import TipTapEditor from '../components/TipTapEditor'
@@ -126,6 +126,7 @@ export default function NurseryRegisterPage() {
   const [lat, setLat] = useState<number | null>(null)
   const [lon, setLon] = useState<number | null>(null)
   const [geoMsg, setGeoMsg] = useState('')
+  const [geoBusy, setGeoBusy] = useState(false)
 
   const {
     register, handleSubmit, control, setValue, getValues, formState: { errors },
@@ -142,12 +143,13 @@ export default function NurseryRegisterPage() {
     const address = (getValues('address') || '').trim()
     if (address.length < 3) { setGeoMsg('Введіть адресу спочатку'); return }
     setGeoMsg('')
+    setGeoBusy(true)
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address + ', Україна')}&format=json&limit=1&countrycodes=ua&accept-language=uk`
       const data: GeoResult[] = await (await fetch(url)).json()
       if (data[0]) { setLat(parseFloat(data[0].lat)); setLon(parseFloat(data[0].lon)); setGeoMsg(`✓ ${data[0].display_name}`) }
       else setGeoMsg('Адресу не знайдено. Уточніть написання.')
-    } catch { setGeoMsg('Помилка пошуку. Перевірте з\'єднання.') }
+    } catch { setGeoMsg('Помилка пошуку. Перевірте з\'єднання.') } finally { setGeoBusy(false) }
   }
 
   async function pickPoint(la: number, lo: number) {
@@ -193,7 +195,7 @@ export default function NurseryRegisterPage() {
 
   /* ── Submit ── */
   const onSubmit = async (data: NurseryForm) => {
-    if (lat === null || lon === null) { toast.error('Вкажіть адресу та натисніть «Знайти»'); return }
+    if (lat === null || lon === null) { toast.error('Поставте точку на карті: натисніть «Знайти» біля адреси або клацніть на карту'); return }
     setSubmitting(true)
     try {
       // Upload photos → URLs.
@@ -277,8 +279,14 @@ export default function NurseryRegisterPage() {
         {/* ── Локація ── */}
         <Card icon={<MapPin className="w-5 h-5" />} title="Локація" hint="Знайдіть адресу або вкажіть точку на карті">
           <label className="block text-sm font-semibold text-gray-700 mb-1.5">Адреса <span className="text-red-400">*</span></label>
-          <input {...register('address')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); geocode() } }}
-            placeholder="вул. Садова, 12, Київ" className={inputBase} />
+          <div className="flex gap-2">
+            <input {...register('address')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); geocode() } }}
+              placeholder="вул. Садова, 12, Київ" className={`${inputBase} min-w-0`} />
+            <button type="button" onClick={geocode} disabled={geoBusy}
+              className="shrink-0 flex items-center gap-1.5 px-4 rounded-xl border-2 border-[#6E9150]/50 text-[#6E9150] text-sm font-semibold hover:bg-[#6E9150]/10 transition-colors disabled:opacity-60">
+              {geoBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />} Знайти
+            </button>
+          </div>
           <FieldError msg={errors.address?.message} />
           {geoMsg && <p className={`mt-2 text-xs ${geoMsg.startsWith('✓') ? 'text-forest' : 'text-amber-600'}`}>{geoMsg}</p>}
 

@@ -447,7 +447,11 @@ export default function AdminPage() {
                       <h3 className="text-base font-bold text-adm-heading">{n.name}</h3>
                       <span className="adm-caption tnum">Подано {fmtDate(n.created_at)}</span>
                     </div>
-                    {n.description && <p className="mt-1.5 text-sm text-adm-muted">{n.description}</p>}
+                    {/* Rich text; the API returns it already cleaned (app/html_clean.py) */}
+                    {n.description && (
+                      <div className="prose-article mt-1.5 max-h-64 overflow-y-auto text-sm"
+                        dangerouslySetInnerHTML={{ __html: n.description }} />
+                    )}
                     <dl className="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-1.5 text-[13px]">
                       {n.address && <Field label="Адреса">{n.address}</Field>}
                       {n.phone && <Field label="Телефон"><a href={`tel:${n.phone}`} className="underline decoration-adm-line underline-offset-2 hover:decoration-adm-ink">{n.phone}</a></Field>}
