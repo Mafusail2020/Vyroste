@@ -8,6 +8,10 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/deploy-frontend.yml'
+  # Nightly rebuild (~04:17 Kyiv): new and edited articles get their ready-made page
+  # and a sitemap entry. GitHub pauses schedules after 60 days without commits.
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -43,8 +47,7 @@ jobs:
           done
           if [ -n "$missing" ]; then echo "::error::Missing repo variables:$missing"; exit 1; fi
 
-      # Render free may be asleep; prerender reads blog/KB/shop routes from the API
-      # and silently skips them if it can't reach it.
+      # Render free may be asleep; prerender loads every public page from the API.
       - name: Wake the API
         run: |
           for i in $(seq 1 12); do
@@ -55,12 +58,15 @@ jobs:
 
       - run: npm ci
 
+      # Strict: a build whose pages came out empty must not replace the live site.
       - name: Build
         run: npm run build
+        env:
+          PRERENDER_STRICT: '1'
 
       - name: Check prerender ran
         run: |
-          test -f dist/sitemap.xml && test -f dist/blog/index.html && test -f dist/.htaccess \
+          test -f dist/sitemap.xml && test -f dist/app.html && test -f dist/blog/index.html && test -f dist/.htaccess \
             || { echo "::error::Prerender output or .htaccess missing — not deploying"; exit 1; }
 
       - name: Upload to HQ20

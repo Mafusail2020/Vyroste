@@ -16,7 +16,7 @@ from app.auth import get_current_user
 from app.deps import get_supabase
 from app.diagnose import _garden_context
 from app.gdd import _resolve_calendar
-from app.knowledge import _collect_text
+from app.knowledge import _collect_text, search_articles
 from app.calendar import compute_windows_for
 from core.config import settings
 
@@ -82,15 +82,24 @@ def _tool_garden_context(sb, user_id: str, chat: dict, _inp: dict) -> str:
 
 def _tool_search_knowledge(sb, _user_id: str, _chat: dict, inp: dict) -> str:
     q = (inp.get("query") or "").strip()
-    query = sb.table("kb_articles").select("title,slug,excerpt,content").eq("published", True)
+    rows = (
+        sb.table("kb_articles").select("id,title,slug,excerpt,tags")
+        .eq("published", True).execute().data or []
+    )
     if q:
-        query = query.or_(f"title.ilike.%{q}%,excerpt.ilike.%{q}%")
-    rows = query.limit(4).execute().data or []
+        rows = search_articles(rows, q)
+    rows = rows[:4]
     if not rows:
         return "У базі знань нічого не знайдено за цим запитом."
+    # Article bodies are large, so load them only where there is no excerpt.
+    no_excerpt = [a["id"] for a in rows if not a.get("excerpt")]
+    bodies = {}
+    if no_excerpt:
+        res = sb.table("kb_articles").select("id,content").in_("id", no_excerpt).execute()
+        bodies = {r["id"]: r["content"] for r in res.data or []}
     out = []
     for a in rows:
-        snippet = (a.get("excerpt") or _collect_text(a.get("content")))[:300]
+        snippet = (a.get("excerpt") or _collect_text(bodies.get(a["id"])))[:300]
         out.append(f"• «{a['title']}» (/knowledge/{a['slug']}): {snippet}")
     return "\n".join(out)
 

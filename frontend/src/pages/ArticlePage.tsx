@@ -38,7 +38,7 @@ export default function ArticlePage() {
   const [article, setArticle] = useState<Article | null>(null)
   const [categories, setCategories] = useState<KbCategory[]>([])
   const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
+  const [failed, setFailed] = useState<'missing' | 'error' | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const readSentRef = useRef<string | null>(null)
 
@@ -48,7 +48,7 @@ export default function ArticlePage() {
 
   useEffect(() => {
     if (!slug) return
-    setLoading(true); setNotFound(false)
+    setLoading(true); setFailed(null)
     api.get<Article>(`/api/knowledge/articles/${slug}`)
       .then(r => {
         setArticle(r.data)
@@ -58,7 +58,7 @@ export default function ArticlePage() {
           api.post(`/api/knowledge/articles/${r.data.id}/read`).catch(() => {})
         }
       })
-      .catch(() => setNotFound(true))
+      .catch(err => setFailed(err?.response?.status === 404 ? 'missing' : 'error'))
       .finally(() => setLoading(false))
   }, [slug])
 
@@ -80,10 +80,14 @@ export default function ArticlePage() {
       <div className="h-64 bg-white rounded-2xl border border-gray-100 animate-pulse" />
     </div>
   )
-  if (notFound || !article) return (
+  if (failed || !article) return (
     <div className="max-w-xl mx-auto px-6 py-20 text-center text-gray-400">
+      {/* Only a real 404 may drop out of search; an API hiccup must not. */}
+      {failed === 'missing' && <Seo title="Статтю не знайдено" noindex />}
       <div className="text-4xl mb-3">📭</div>
-      <p className="font-semibold text-gray-500">Статтю не знайдено</p>
+      <p className="font-semibold text-gray-500">
+        {failed === 'missing' ? 'Статтю не знайдено' : 'Не вдалося завантажити статтю. Спробуйте оновити сторінку.'}
+      </p>
       <Link to="/knowledge" className="text-forest hover:underline text-sm mt-3 inline-block">← До бази знань</Link>
     </div>
   )
@@ -124,7 +128,7 @@ export default function ArticlePage() {
           {(article.tags?.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-2 mt-8 pt-6 border-t border-gray-100">
               {article.tags!.map(t => (
-                <Link key={t} to={`/knowledge?q=${encodeURIComponent(t)}`}
+                <Link key={t} to={`/knowledge?tag=${encodeURIComponent(t)}`}
                   className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 hover:bg-forest/10 hover:text-forest">
                   #{t}
                 </Link>

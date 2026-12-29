@@ -1,11 +1,18 @@
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
+import { TableKit } from '@tiptap/extension-table'
 import { generateHTML } from '@tiptap/html'
 import type { JSONContent } from '@tiptap/react'
 
 // Extensions shared by the editor and the read-time HTML renderer so both
 // agree on the document schema. (Placeholder is editor-only, added there.)
-export const articleExtensions = [StarterKit, Image]
+// Without the table nodes the editor silently turns every pasted cell into a paragraph.
+export const articleExtensions = [
+  StarterKit,
+  Image,
+  // The wrapper lets wide tables scroll sideways on phones.
+  TableKit.configure({ table: { resizable: false, renderWrapper: true } }),
+]
 
 /** Render a stored TipTap document (JSONB) to HTML for the reading view. */
 export function renderArticleHtml(doc: JSONContent | null | undefined): string {

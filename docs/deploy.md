@@ -13,6 +13,10 @@ After the one-time setup, deploying is:
 - **Backend:** push to `main` → Render rebuilds and restarts by itself (~2–3 min).
 - **Frontend:** push to `main` (changes under `frontend/`) → GitHub Action builds, prerenders and
   uploads to HQ20. Manual run: GitHub → Actions → «Deploy frontend» → Run workflow.
+- **Every night (~04:17 Kyiv)** the same Action runs by itself. Visitors see a new article at once,
+  but its ready-made page for Google/Telegram and its `sitemap.xml` entry appear only after a
+  rebuild. Urgent article → run the workflow by hand. GitHub pauses scheduled runs after 60 days
+  without commits (it emails first): Actions → «Deploy frontend» → Enable workflow.
 
 ---
 
@@ -108,6 +112,7 @@ alert to your email. It also acts as a second keep-awake ping if the cPanel cron
 | Newsletter didn't go out | Admin → Розсилка: enabled, day/hour (UTC). Render logs around that hour. |
 | Page refresh on `/calendar` gives 404 | `.htaccess` missing in `public_html/` (hidden file: enable «Show Hidden Files» in File Manager). |
 | Frontend deploy fails at «Wake the API» | Render service down or `VITE_API_URL` variable wrong. |
+| Frontend deploy fails at «Build» with `[prerender]` lines | The API didn't answer or pages came out empty, so the live site was left as is. Open `/api/health`, then re-run the workflow. |
 | Frontend deploy fails at «Check prerender ran» | API reachable but prerender crashed, see the «Build» step log. |
 | Render out of free hours | One free web service uses ~744 of 750 h/month. Don't create a second free service in the same workspace. |
 

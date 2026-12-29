@@ -43,7 +43,8 @@ export default function KnowledgePage() {
   const navigate = useNavigate()
   const category = params.get('category') ?? ''
   const q = params.get('q') ?? ''
-  const isLanding = !category && !q
+  const tag = params.get('tag') ?? ''
+  const isLanding = !category && !q && !tag
 
   const [categories, setCategories] = useState<Category[]>([])
   const [catLoading, setCatLoading] = useState(true)
@@ -118,20 +119,27 @@ export default function KnowledgePage() {
     const qs = new URLSearchParams()
     if (category) qs.set('category', category)
     if (q) qs.set('q', q)
+    if (tag) qs.set('tag', tag)
     api.get<ArticleCard[]>(`/api/knowledge/articles?${qs.toString()}`)
       .then(r => setArticles(r.data))
       .catch(() => setArticles([]))
       .finally(() => setLoading(false))
-  }, [category, q, isLanding])
+  }, [category, q, tag, isLanding])
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault()
     navigate(search.trim() ? `/knowledge?q=${encodeURIComponent(search.trim())}` : '/knowledge')
   }
 
+  const seo = (
+    <Seo title="База знань" path="/knowledge"
+      description="Гіди по вирощуванню, поради агрономів та відповіді на найпоширеніші питання садівників." />
+  )
+
   /* ── Landing: category grid ───────────────────────────────────────────── */
   if (isLanding) return (
     <div className="bg-cream min-h-screen">
+      {seo}
       <div className="max-w-6xl mx-auto px-6 py-12">
 
         {/* Intro + hero */}
@@ -227,14 +235,14 @@ export default function KnowledgePage() {
 
   /* ── Filtered: editorial article feed + sidebar ───────────────────────── */
   const activeCat = categories.find(c => c.slug === category)
-  const heading = q ? `Пошук: «${q}»` : activeCat?.name || 'База знань'
+  const heading = q ? `Пошук: «${q}»` : tag ? `#${tag}` : activeCat?.name || 'База знань'
   const sidebarCats: SidebarCategory[] = categories.map(c => ({
     id: c.id, name: c.name, slug: c.slug, emoji: c.emoji, subcategories: c.subcategories,
   }))
 
   return (
     <div className="bg-cream min-h-screen">
-      <Seo title="База знань" description="Гіди по вирощуванню, поради агрономів та відповіді на найпоширеніші питання садівників." path="/knowledge" />
+      {seo}
       <div className="max-w-6xl mx-auto px-6 py-12">
         <div className="flex flex-col lg:flex-row gap-12">
 

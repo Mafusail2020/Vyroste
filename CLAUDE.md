@@ -331,3 +331,33 @@ For every new feature or slice:
     served without slash redirects, SPA fallback, immutable `/assets` cache).
     `.github/workflows/deploy-frontend.yml` builds + prerenders on push to `main` (wakes the API
     first) and uploads `dist/` to HQ20 over FTPS.
+- [x] Fixes after content launch — knowledge base editor (`fix/kb-editor`)
+  - `articleExtensions` (`lib/tiptap.ts`) is the single schema for the editor and the article page;
+    it includes tables (`TableKit`). A node missing there is silently dropped on paste.
+    Keep all `@tiptap/*` packages on the same version (peer deps are exact).
+  - `lib/markdownPaste.ts`: plain-text clipboards with Markdown are converted (`marked`, lazy chunk).
+  - Tags: `lib/tags.ts` `addTags` (comma / Enter; text left in the field is saved too). Tag links go
+    to `/knowledge?tag=`. Search (`search_articles`) runs in Python over title/excerpt/tags;
+    words = AND, comma = OR.
+  - Article URL (slug) follows the title only while the article is a never-opened draft; after that
+    it is frozen so links keep working. `PATCH` with null clears category/excerpt/cover.
+- [x] Fixes after content launch — SEO / prerender (`fix/seo-prerender`)
+  - `scripts/prerender.mjs`: page API calls go through Node (the live API's CORS rejects the build's
+    localhost origin; before this every prerendered article said «Статтю не знайдено»). Only GET
+    passes, so builds never count views; `X-Prerender` header skips the product view counter.
+    `PRERENDER_STRICT=1` (CI) fails the deploy when pages come out empty. A route is written and
+    listed in the sitemap only if its title and `<Seo>` tags are there → every public page needs `<Seo>`.
+  - `dist/app.html` = empty SPA shell for URLs without a file (`.htaccess` fallback). Never fall back
+    to `index.html`: it is the prerendered homepage with the homepage canonical.
+  - Tags with `data-static-seo` (index.html defaults, prerendered ones) are dropped by `<Seo>` on mount.
+    `<Seo noindex>` = missing content / cart; use it only for a real 404, not for API errors.
+  - `deploy-frontend.yml` also runs nightly. Renamed-article redirects live in `public/.htaccess`.
+- [x] Fixes after content launch — nursery form + database access (`fix/nursery-form`)
+  - Migration: `backend/migrations/026_lock_down_writes.sql` — run in Supabase SQL Editor. Drops the
+    write policies that let anyone with the public anon key set `is_admin` on their own profile, edit
+    blog posts, or skip nursery/review moderation. **Never add INSERT/UPDATE/ALL policies for tables
+    the site doesn't write to directly**: the backend's service key bypasses RLS.
+  - `app/regions.py` + `app/data/ua_regions.json` (© OpenStreetMap contributors, ODbL): offline
+    point → `climate_zones` region. Set on nursery create, and on verify when missing.
+  - `app/html_clean.py` (`nh3`): nursery `description` is cleaned on write and on every read. New
+    TipTap node types must be allowed there too, or they vanish from nursery pages.

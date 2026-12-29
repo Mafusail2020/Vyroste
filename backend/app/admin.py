@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from app.auth import get_current_user
 from app.deps import get_supabase
+from app.nurseries import with_clean_description
+from app.regions import region_id_for
 
 router = APIRouter(prefix="/admin")
 
@@ -30,7 +32,7 @@ async def list_pending_nurseries(_: dict = Depends(require_admin)):
         .order("created_at")
         .execute()
     )
-    return result.data
+    return [with_clean_description(n) for n in result.data or []]
 
 
 class StatusUpdate(BaseModel):
@@ -45,13 +47,18 @@ async def update_nursery_status(
 ):
     if body.status not in {"verified", "rejected"}:
         raise HTTPException(status_code=422, detail="Status must be 'verified' or 'rejected'")
-    result = (
-        get_supabase()
-        .table("nurseries")
-        .update({"status": body.status})
-        .eq("id", nursery_id)
-        .execute()
-    )
+    sb = get_supabase()
+    patch: dict = {"status": body.status}
+    if body.status == "verified":
+        # Applications sent before regions were detected have none, and the
+        # map's region filter would hide them.
+        cur = (
+            sb.table("nurseries").select("region_id,latitude,longitude")
+            .eq("id", nursery_id).limit(1).execute().data
+        )
+        if cur and not cur[0]["region_id"]:
+            patch["region_id"] = region_id_for(sb, float(cur[0]["latitude"]), float(cur[0]["longitude"]))
+    result = sb.table("nurseries").update(patch).eq("id", nursery_id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Nursery not found")
     return result.data[0]

@@ -53,6 +53,34 @@ def _reading_minutes(content: object) -> int:
     return max(1, round(words / 200))
 
 
+def _unique_slug(sb, base: str, exclude_id: str | None = None) -> str:
+    """`base`, or `base-2`, `base-3`… when another article already uses it."""
+    rows = sb.table("kb_articles").select("id,slug").like("slug", f"{base}%").execute().data or []
+    taken = {r["slug"] for r in rows if r["id"] != exclude_id}
+    slug, n = base, 2
+    while slug in taken:
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def search_articles(rows: list[dict], q: str) -> list[dict]:
+    """Rows whose title, excerpt or tags contain every word of `q`. A comma means
+    «or»: «томати, перець» finds articles about either.
+
+    Done in Python rather than with a PostgREST or_() filter: commas and
+    brackets typed by a visitor are syntax there and made the request fail.
+    """
+    options = [re.findall(r"\w+", part) for part in re.split(r"[,;]", q.casefold())]
+    options = [words for words in options if words]
+
+    def matches(a: dict) -> bool:
+        parts = [a.get("title") or "", a.get("excerpt") or "", *(a.get("tags") or [])]
+        haystack = "\n".join(parts).casefold()
+        return any(all(w in haystack for w in words) for words in options)
+
+    return [a for a in rows if matches(a)]
+
+
 # ── Schemas ─────────────────────────────────────────────────────────────────
 class CategoryIn(BaseModel):
     name: str
@@ -85,6 +113,10 @@ class ArticleUpdate(BaseModel):
     tags: list[str] | None = None
     author: str | None = None
     published: bool | None = None
+
+
+# Optional article fields the editor can empty by sending null.
+CLEARABLE_FIELDS = {"category_id", "excerpt", "cover_image"}
 
 
 # ── Public: categories ──────────────────────────────────────────────────────
@@ -146,12 +178,14 @@ def list_articles(
         cat = sb.table("kb_categories").select("id").eq("slug", category).maybe_single().execute()
         if cat.data:
             query = query.eq("category_id", cat.data["id"])
-    if tag:
-        query = query.contains("tags", [tag])
-    if q:
-        query = query.or_(f"title.ilike.%{q}%,excerpt.ilike.%{q}%")
     query = query.order("views" if sort == "views" else "created_at", desc=True)
-    return query.execute().data or []
+    rows = query.execute().data or []
+    if tag and tag.strip():
+        wanted = tag.strip().casefold()
+        rows = [a for a in rows if any(t.casefold() == wanted for t in a.get("tags") or [])]
+    if q and q.strip():
+        rows = search_articles(rows, q)
+    return rows
 
 
 @router.get("/articles/{slug_or_id}")
@@ -263,7 +297,7 @@ def admin_list_articles():
 def create_article(body: ArticleCreate):
     sb = get_supabase()
     data = body.model_dump()
-    data["slug"] = body.slug or _slugify(body.title)
+    data["slug"] = _unique_slug(sb, _slugify(body.slug or body.title))
     data["reading_minutes"] = _reading_minutes(body.content)
     return sb.table("kb_articles").insert(data).execute().data[0]
 
@@ -271,13 +305,29 @@ def create_article(body: ArticleCreate):
 @router.patch("/articles/{article_id}", dependencies=[Depends(require_admin)])
 def update_article(article_id: str, body: ArticleUpdate):
     sb = get_supabase()
-    data = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    if "title" in data and not data.get("slug"):
-        data["slug"] = _slugify(data["title"])
-    if "content" in data:
-        data["reading_minutes"] = _reading_minutes(data["content"])
+    # null clears an optional field; for the rest it means «leave as is».
+    data = {
+        k: v for k, v in body.model_dump(exclude_unset=True).items()
+        if v is not None or k in CLEARABLE_FIELDS
+    }
     if not data:
         raise HTTPException(400, "Nothing to update")
+    if data.get("slug"):
+        data["slug"] = _unique_slug(sb, _slugify(data["slug"]), exclude_id=article_id)
+    elif "title" in data:
+        # The URL follows the title only while nobody could have opened or
+        # linked the article. After that it is frozen, so links keep working.
+        cur = (
+            sb.table("kb_articles").select("title,published,views")
+            .eq("id", article_id).limit(1).execute().data
+        )
+        if not cur:
+            raise HTTPException(404)
+        never_public = not cur[0]["published"] and not cur[0]["views"]
+        if never_public and data["title"] != cur[0]["title"]:
+            data["slug"] = _unique_slug(sb, _slugify(data["title"]), exclude_id=article_id)
+    if "content" in data:
+        data["reading_minutes"] = _reading_minutes(data["content"])
     r = sb.table("kb_articles").update(data).eq("id", article_id).execute()
     if not r.data:
         raise HTTPException(404)

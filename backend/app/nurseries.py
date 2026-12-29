@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from pydantic import BaseModel
 from app.auth import get_current_user
 from app.deps import get_supabase
+from app.html_clean import clean_html
+from app.regions import region_id_for
 
 router = APIRouter(prefix="/nurseries")
 
@@ -28,6 +30,13 @@ def _own_nursery(sb, nursery_id: str, user_id: str) -> dict:
     if res.data.get("owner_id") != user_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Not your nursery")
     return res.data
+
+
+def with_clean_description(nursery: dict) -> dict:
+    """The site renders `description` as HTML. Cleaned on the way out, so rows
+    saved before this check are covered too."""
+    nursery["description"] = clean_html(nursery.get("description"))
+    return nursery
 
 
 def _attach_review_stats(sb, nurseries: list[dict]) -> list[dict]:
@@ -66,7 +75,7 @@ async def list_nurseries(
     if tag:
         q = q.contains("tags", [tag])
     result = q.order("name").execute()
-    return _attach_review_stats(sb, result.data or [])
+    return _attach_review_stats(sb, [with_clean_description(n) for n in result.data or []])
 
 
 @router.get("/{nursery_id}")
@@ -82,7 +91,7 @@ async def get_nursery(nursery_id: str):
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nursery not found")
-    return result.data
+    return with_clean_description(result.data)
 
 
 class NurseryCreate(BaseModel):
@@ -159,7 +168,7 @@ async def create_nursery(
     sb = get_supabase()
     result = sb.table("nurseries").insert({
         "name":             body.name,
-        "description":      body.description,
+        "description":      clean_html(body.description),
         "address":          body.address,
         "latitude":         body.latitude,
         "longitude":        body.longitude,
@@ -169,7 +178,8 @@ async def create_nursery(
         "youtube":          body.youtube,
         "facebook":         body.facebook,
         "instagram":        body.instagram,
-        "region_id":        body.region_id,
+        # The map filters by region; the point decides it, the form never asks.
+        "region_id":        region_id_for(sb, body.latitude, body.longitude) or body.region_id,
         "crops_available":  body.crops_available,
         "photos":           body.photos,
         "videos":           body.videos,
@@ -194,8 +204,10 @@ async def update_nursery(
     patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     if not patch:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nothing to update")
+    if "description" in patch:
+        patch["description"] = clean_html(patch["description"])
     res = sb.table("nurseries").update(patch).eq("id", nursery_id).execute()
-    return res.data[0]
+    return with_clean_description(res.data[0])
 
 
 @router.patch("/{nursery_id}/admin-tags")

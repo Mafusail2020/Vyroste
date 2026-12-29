@@ -64,6 +64,7 @@ function ProductView({ id }: { id: string }) {
   if (state !== 'ok' || !product) {
     return (
       <div className="bg-white min-h-[calc(100vh-97px)] text-center text-shop-text">
+        {state === 'notfound' && <Seo title="Такого товару немає" noindex />}
         <ShopHeader />
         <div className="px-6 py-24">
         <h1 className="text-2xl font-bold">

@@ -30,7 +30,7 @@ export default function BlogPostPage() {
   const { id } = useParams<{ id: string }>()
   const [post, setPost]       = useState<Post | null>(null)
   const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
+  const [failed, setFailed] = useState<'missing' | 'error' | null>(null)
   const viewCalled = useRef(false)
 
   useEffect(() => {
@@ -44,7 +44,8 @@ export default function BlogPostPage() {
           api.post(`/api/blog/posts/${id}/view`).catch(() => {})
         }
       })
-      .catch(() => setNotFound(true))
+      // 422 = the id in the URL is not a valid one
+      .catch(err => setFailed([404, 422].includes(err?.response?.status) ? 'missing' : 'error'))
       .finally(() => setLoading(false))
   }, [id])
 
@@ -58,10 +59,14 @@ export default function BlogPostPage() {
     </div>
   )
 
-  if (notFound || !post) return (
+  if (failed || !post) return (
     <div className="max-w-xl mx-auto px-6 py-24 text-center">
+      {/* Only a real 404 may drop out of search; an API hiccup must not. */}
+      {failed === 'missing' && <Seo title="Статтю не знайдено" noindex />}
       <div className="text-5xl mb-4">🌾</div>
-      <h2 className="text-2xl font-black text-gray-700 uppercase mb-3">Статтю не знайдено</h2>
+      <h2 className="text-2xl font-black text-gray-700 uppercase mb-3">
+        {failed === 'missing' ? 'Статтю не знайдено' : 'Не вдалося завантажити статтю'}
+      </h2>
       <Link to="/blog" className="text-forest hover:underline text-sm">← До блогу</Link>
     </div>
   )
