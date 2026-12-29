@@ -361,3 +361,23 @@ For every new feature or slice:
     point → `climate_zones` region. Set on nursery create, and on verify when missing.
   - `app/html_clean.py` (`nh3`): nursery `description` is cleaned on write and on every read. New
     TipTap node types must be allowed there too, or they vanish from nursery pages.
+- [x] Slice 26 — Knowledge base topics, all-articles list, editor pictures + links
+  - Migration: `backend/migrations/027_kb_topics.sql` — run in Supabase SQL Editor **before** merging
+    (it only adds things; the backend selects the new columns and fails without them).
+  - Topics: `kb_subcategories` rows + `kb_articles.category_ids` / `subcategory_ids` (UUID arrays).
+    `category_id` = the main category, always the first of `category_ids`; read an article's
+    categories only through `knowledge._category_ids()`. `kb_categories.subcategories` (text list) is
+    kept in step on save, because re-running 027 fills the table from it.
+  - API: `GET /api/knowledge/categories` adds `subs` (id, name, slug, article_count); subcategory slugs
+    come from the name (no column). `/articles?category=&sub=`. Admin: `PATCH /categories/{id}`
+    (slug never changes; `subs` = full ordered list), `PUT /categories/order`,
+    `DELETE /categories/{id}?move_to=`. `related` = shared subcategories > tags > categories.
+  - Admin (`/admin/knowledge`): tabs Статті | Категорії (`components/admin/AdminKbCategories.tsx`);
+    topic picker, tag field and quick topics/tags edit in the list (`components/admin/KbTopics.tsx`);
+    list filter (no category / subcategories / tags); `seo_description` = text for Google, empty →
+    excerpt. Shared types + `categoryLink()` in `lib/kb.ts`.
+  - Site: subcategory pages `/knowledge?category=&sub=` (a subcategory without articles links to its
+    whole category), «Усі статті» on the landing (`#usi-statti`).
+  - Editor: pictures by Ctrl+V / drag (`lib/imageFiles.ts`), shrunk to 1600 px WebP in the browser
+    (`lib/shrinkImage.ts`; covers become JPEG for link previews); link button (`LinkPanel.tsx`, shown only
+    with `linkTargets`). Links to our own pages are rendered without `target`/`nofollow` (`ArticleLink`).
