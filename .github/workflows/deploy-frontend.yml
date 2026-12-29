@@ -58,6 +58,10 @@ jobs:
 
       - run: npm ci
 
+      # Newer npm versions don't run puppeteer's own download script by default.
+      - name: Install Chrome for prerender
+        run: npx puppeteer browsers install chrome
+
       # Strict: a build whose pages came out empty must not replace the live site.
       - name: Build
         run: npm run build
