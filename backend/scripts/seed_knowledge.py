@@ -2,8 +2,8 @@
 Seed Knowledge Base categories + sample articles.
 Run from backend/: python scripts/seed_knowledge.py
 
-Requires migrations 011 + 012 applied. Categories are upserted every run (by
-slug); sample articles are inserted only when none exist yet.
+Requires migrations 011, 012 and 027 applied. Categories are upserted every run
+(by slug, missing subcategories are added); sample articles are inserted only when none exist yet.
 """
 import sys
 import os
@@ -131,7 +131,15 @@ def main() -> None:
     cat_id: dict[str, str] = {}
     for c in CATEGORIES:
         row = sb.table("kb_categories").upsert({**c, "slug": _slugify(c["name"])}, on_conflict="slug").execute()
-        cat_id[c["name"]] = row.data[0]["id"]
+        cid = cat_id[c["name"]] = row.data[0]["id"]
+        have = sb.table("kb_subcategories").select("name").eq("category_id", cid).execute().data or []
+        names = {r["name"].casefold() for r in have}
+        missing = [
+            {"category_id": cid, "name": n, "sort_order": i}
+            for i, n in enumerate(c["subcategories"]) if n.casefold() not in names
+        ]
+        if missing:
+            sb.table("kb_subcategories").insert(missing).execute()
     print(f"Upserted {len(CATEGORIES)} categories.")
 
     existing = sb.table("kb_articles").select("id", count="exact").execute()
@@ -143,6 +151,7 @@ def main() -> None:
     for cat, title, excerpt, tags, content in ARTICLES:
         payload.append({
             "category_id": cat_id[cat],
+            "category_ids": [cat_id[cat]],
             "title": title,
             "slug": _slugify(title),
             "excerpt": excerpt,

@@ -51,10 +51,25 @@ class KbCategory(Base):
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     emoji: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
+    # Names of the KbSubcategory rows, kept in step by the backend.
     subcategories: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     sort_order: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
     articles: Mapped[list[KbArticle]] = relationship(back_populates="category")
+
+
+class KbSubcategory(Base):
+    """A topic inside a category. Articles point at it via `subcategory_ids`."""
+    __tablename__ = "kb_subcategories"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    category_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("kb_categories.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
 class KbArticle(Base):
@@ -68,9 +83,17 @@ class KbArticle(Base):
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("kb_categories.id", ondelete="SET NULL"), index=True
     )
+    # All categories, main one (`category_id`) first.
+    category_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), server_default=text("'{}'")
+    )
+    subcategory_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), server_default=text("'{}'")
+    )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     excerpt: Mapped[str | None] = mapped_column(Text)
+    seo_description: Mapped[str | None] = mapped_column(Text)
     content: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     cover_image: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
